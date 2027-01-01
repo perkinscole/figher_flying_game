@@ -6,7 +6,9 @@ import { newPlane, fly, forward, headingOf } from '../../shared/flight.js';
 import { statsOf, PARTS, GOODS, STARTER } from '../../shared/parts.js';
 import { storms, weatherAt } from '../../shared/weather.js';
 import { makeSky, makeLight, setAir, air, SUN } from './look.js';
-import { survey, makeLand, makeSea, makeTrees } from './land.js';
+import { survey, makeLand, makeSea } from './land.js';
+import { makeTracks } from './nature.js';
+import { makePlants } from './plants.js';
 import { makeClouds, makeSmoke } from './puffs.js';
 import { makeVolumes, tellStorms } from './sky.js';
 import { makePost } from './post.js';
@@ -20,7 +22,7 @@ import { shop } from './shop.js';
 import * as snd from './sound.js';
 
 const $ = (s) => document.querySelector(s), ask = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, weak = touch || ask.has('low');
-const quality = weak ? { far: false, trees: 1900, treeFar: 1250, clouds: 38, wall: 90, shadow: 1024, dpr: 1.75, steps: 44, suns: 2, cloudSize: 0.3, mirror: 0.3, grains: 1100, veils: 60 } : { far: true, trees: 5200, treeFar: 1900, clouds: 64, wall: 150, shadow: 2048, dpr: 2, steps: 72, suns: 3, cloudSize: 0.4, mirror: 0.45, grains: 2800, veils: 130 };
+const quality = weak ? { far: false, trees: 1900, treeFar: 1250, clouds: 38, wall: 90, shadow: 1024, dpr: 1.75, steps: 44, suns: 2, cloudSize: 0.3, mirror: 0.3, grains: 1100, veils: 60, leafy: 150, close: 130, rich: 0.42, grass: 14000, grassTiles: 2 } : { far: true, trees: 5200, treeFar: 1900, clouds: 64, wall: 150, shadow: 2048, dpr: 2, steps: 72, suns: 3, cloudSize: 0.4, mirror: 0.45, grains: 2800, veils: 130, leafy: 300, close: 420, rich: 1, grass: 52000, grassTiles: 3 };
 const models = loadPlanes(); models.catch(() => {});
 await Promise.race([Promise.all(['700 20px', '600 20px', 'italic 800 20px'].map((f) => document.fonts.load(f + ' "Barlow Condensed"'))), new Promise((r) => setTimeout(r, 2500))]);
 
@@ -33,7 +35,7 @@ gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.02; gl.
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.8, 22000); scene.fog = new THREE.Fog(0xffffff, 0, 0);
 scene.add(makeSky()); const light = makeLight(scene, quality.shadow); setAir(scene, light, { sand: 0, rain: 0 }, 0, 99);
 { const pm = new THREE.PMREMGenerator(gl), s = new THREE.Scene(); s.add(makeSky()); scene.environment = pm.fromScene(s).texture; scene.environmentIntensity = 0.6; pm.dispose(); }
-const map = survey(), land = makeLand(scene, quality), sea = makeSea(scene, map), trees = makeTrees(scene, land, quality), clouds = makeClouds(scene, quality), smoke = makeSmoke(scene, weak ? 520 : 1000), places = makePlaces(scene);
+const map = survey(), tracks = makeTracks(map), land = makeLand(scene, quality, tracks), sea = makeSea(scene, map), plants = makePlants(scene, land, quality, tracks), clouds = makeClouds(scene, quality), smoke = makeSmoke(scene, weak ? 520 : 1000), places = makePlaces(scene);
 /* The full sky needs a graphics chip that can draw into fine-grained pictures. Nearly all can. */
 if (!gl.extensions.has('EXT_color_buffer_float') && !gl.extensions.has('EXT_color_buffer_half_float')) plainSky = true;
 let volumes, post; const size = () => { gl.setPixelRatio(scale); gl.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 68 : 56; cam.updateProjectionMatrix(); post?.fit(); fitHud(); }; addEventListener('resize', size);
@@ -135,8 +137,9 @@ function frame(t) {
   if (S.me) play(dt, T, t); else idle(t);
   const w = S.me && !S.dead ? weatherAt(...S.me.p, T, S.storms) : weatherAt(...cam.position.toArray(), T, S.storms); setAir(scene, light, w, T, dt);
   tellStorms(S.storms, T); dust.update(w, S.me && !S.dead ? S.me.v : [0, 0, 0], dt); dust.devils(smoke, cam.position, T, dt); bullets(dt); if (tick % 2) for (const s of WRECKS) if (S.sites[s.id] && Math.random() < 0.13 && flat(cam.position.toArray(), [s.x, 0, s.z]) < 4200) smoke.add({ p: [s.x, s.y + 2, s.z], v: [0, 9, 0], s: 3, grow: 3.2, c: [0.16, 0.14, 0.13], a: 0.55, life: 9, slow: 0.12, rise: 0.6 });
-  smoke.update(dt, w.wind); clouds.mesh.visible = plainSky; if (plainSky) clouds.update(cam, S.storms, T); land.update(cam.position, 3); trees.update(cam.position); places.update(cam.position); sea.position.set(cam.position.x, 0, cam.position.z);
-  light.follow(S.me ? new THREE.Vector3(...S.me.p) : cam.position, S.me && S.me.p[1] - ground(...S.me.p).h < 60 ? 75 : 34);
+  smoke.update(dt, w.wind); clouds.mesh.visible = plainSky; if (plainSky) clouds.update(cam, S.storms, T); land.update(cam.position, 3); places.update(cam.position); sea.position.set(cam.position.x, 0, cam.position.z);
+  // Real shadows: tight round the plane in the air, wide enough for the trees on the ground. Below that, over from camera to ground.
+  const over = cam.position.y - Math.max(0, ground(cam.position.x, cam.position.y, cam.position.z).h), lit = S.me ? V.set(...S.me.p) : cam.position, reach = over < 70 ? 90 : 34; light.follow(lit, reach); plants.update(cam.position, over, lit, reach);
   draw3d();
   // If the phone can't keep up, draw fewer pixels.
   // A steady 30 a second that two steps didn't change is a phone saving its battery, not a slow one. Leave it be.
@@ -199,11 +202,11 @@ function draw3d() {
   const u = smoke.mesh.material.uniforms; gl.getDrawingBufferSize(buf); u.uView.value.copy(buf); u.uSoft.value = post ? 1 : 0;
   if (!post) { gl.setRenderTarget(null); gl.render(scene, cam); gl.autoClear = false; gl.render(front, cam); gl.autoClear = true; return; }
   Object.assign(u.tDepth, post.uniforms.tDepth); u.tCol = post.uniforms.tCol; u.tFar = post.uniforms.tFar; const e = cam.projectionMatrix.elements; u.uClip.value.set(e[10], e[14]);
-  if (tick % 5 === 0) { cam.updateMatrixWorld(); wet = seaInView() && air.density < 0.003; } post.render(cam, wet, weak ? trees.meshes : []);
+  if (tick % 5 === 0) { cam.updateMatrixWorld(); wet = seaInView() && air.density < 0.003; } post.render(cam, wet, plants.meshes);
 }
 /** One step lighter: a coarser sky, fewer pixels, no mirror, and in the end the painted sky. */
 let eased = 0; function easier() {
-  if (volumes && eased === 0) { volumes.size *= 0.75; volumes.steps = Math.round(quality.steps * 0.72); } else if (scale > 1.05) { scale = Math.max(1, scale * 0.84); } else if (post && post.mirrorSize) { post.mirrorSize = 0; } else if (post) { post = volumes = null; plainSky = true; store.set('plainSky', Date.now()); sea.material.uniforms.uMirrorOn.value = 0; } else if (scale > 0.8) { scale = Math.max(0.8, scale * 0.86); } else return; eased++; size();
+  if (eased === 0) { plants.ease(); if (volumes) { volumes.size *= 0.75; volumes.steps = Math.round(quality.steps * 0.72); } } else if (post?.corners) { post.corners = false; plants.ease(); } else if (scale > 1.05) { scale = Math.max(1, scale * 0.84); } else if (post && post.mirrorSize) { post.mirrorSize = 0; } else if (post) { post = volumes = null; plainSky = true; store.set('plainSky', Date.now()); sea.material.uniforms.uMirrorOn.value = 0; } else if (scale > 0.8) { scale = Math.max(0.8, scale * 0.86); } else return; eased++; size();
 }
 
 /* ---- buttons ---- */
@@ -226,4 +229,4 @@ $('#enter').onsubmit = (e) => { e.preventDefault(); snd.wake(); enter(); }; addE
 // Opened from the arcade, which has asked for the name already.
 if (ask.has('arcade') && ask.get('name')) enter();
 requestAnimationFrame(frame); document.documentElement.dataset.ready = '1';
-if (ask.has('debug')) window.game = { /** Look from a chosen spot before joining, for pictures: { t, cam, look, plane, head } */ pose(q) { idle.pose = q; }, S, cam, scene, post: () => post, volumes: () => volumes, easier, setClock(t) { clock = t; clockAt = performance.now(); }, folk, crates, net: () => net, quality, gl, toWorld, SUN, now };
+if (ask.has('debug')) window.game = { plants, land, tracks, /** Look from a chosen spot before joining, for pictures: { t, cam, look, plane, head } */ pose(q) { idle.pose = q; }, S, cam, scene, post: () => post, volumes: () => volumes, easier, setClock(t) { clock = t; clockAt = performance.now(); }, folk, crates, net: () => net, quality, gl, toWorld, SUN, now };

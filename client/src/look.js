@@ -20,7 +20,7 @@ THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogPos = mvPosition.xyz;\n#end
 THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying vec3 vFogPos; uniform float fogNear; uniform float fogFar;\n' + FOG + '\n#endif';
 THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n float fd = length(vFogPos); gl_FragColor.rgb = haze(gl_FragColor.rgb, (vec4(vFogPos / fd, 0.0) * viewMatrix).xyz, fd, fogColor, fogNear, fogFar);\n#endif';
 
-export const shared = { uFog: { value: new THREE.Color() }, uDens: { value: 0 }, uStorm: { value: 0 }, uTime: { value: 0 }, uSun: { value: SUN }, uFlash: { value: 0 }, uSand: { value: new THREE.Vector4() }, uRain: { value: new THREE.Vector4() }, uSandTop: { value: 900 }, uWind: { value: new THREE.Vector3(3, 0, 26) } };
+export const shared = { uFog: { value: new THREE.Color() }, uDens: { value: 0 }, uStorm: { value: 0 }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN }, uFlash: { value: 0 }, uSand: { value: new THREE.Vector4() }, uRain: { value: new THREE.Vector4() }, uSandTop: { value: 900 }, uWind: { value: new THREE.Vector3(3, 0, 26) } };
 const raw = (c) => new THREE.Color().copyLinearToSRGB(c); // screen values
 const clear = Object.fromEntries(Object.entries(CLEAR).map(([k, c]) => [k, raw(c)]));
 
@@ -39,7 +39,7 @@ export function makeSky() {
 }
 
 export function makeLight(scene, size) {
-  const sunLight = new THREE.DirectionalLight('#ffdcae', 3.5), fill = new THREE.HemisphereLight('#a9c6da', '#6b5b43', 1.1);
+  const sunLight = new THREE.DirectionalLight('#ffdaa8', 3.9), fill = new THREE.HemisphereLight('#a9c6da', '#64563f', 0.95);
   sunLight.castShadow = size > 0; sunLight.shadow.mapSize.set(size || 512, size || 512); sunLight.shadow.bias = -0.0006; sunLight.shadow.normalBias = 0.05; sunLight.shadow.radius = 2.5;
   scene.add(sunLight, sunLight.target, fill);
   return { sunLight, fill,
@@ -55,7 +55,7 @@ export function setAir(scene, light, w, t, dt) {
   air.color.lerp(c, ease); air.density += (0.00016 + w.sand * 0.0045 + w.rain * 0.0016 - air.density) * ease; air.storm += (storm * 0.96 - air.storm) * ease; air.flash *= Math.exp(-5 * dt);
   shared.uFog.value.copy(air.color); shared.uDens.value = air.density; shared.uStorm.value = air.storm; shared.uTime.value = t; shared.uFlash.value = air.flash;
   scene.fog.color.copySRGBToLinear(air.color); scene.fog.near = air.density; scene.fog.far = air.storm;
-  light.sunLight.intensity = 3.5 * (1 - air.storm * 0.82) + air.flash * 2; light.fill.intensity = 1.1 - air.storm * 0.3;
+  light.sunLight.intensity = 3.9 * (1 - air.storm * 0.82) + air.flash * 2; light.fill.intensity = 0.95 - air.storm * 0.3;
   light.fill.color.set('#a9c6da').lerp(c.copySRGBToLinear(air.color), air.storm);
 }
 

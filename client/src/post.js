@@ -19,10 +19,18 @@ export function makePost(gl, scene, front, volumes, sea, quality) {
       float s = 0.0; if (uAt.z > 0.0) { vec2 u = uv0, st = (uAt.xy - uv0)/14.0*0.9; u += st*(fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715)))) - 1.0); for (int i = 0; i < 14; i++) { u += st; vec2 q = clamp(u, 0.002, 0.998); s += step(0.99999, texture(tDepth, q).r)*texture(tCol, q).a*(1.0 - float(i)/20.0); } s *= uAt.z/14.0; }
       o = vec4(c, s); }` });
   const blur = pass({ uniforms: { tIn: { value: null }, uStep: { value: new THREE.Vector2() } }, fragmentShader: 'in vec2 uv0; out vec4 o; uniform sampler2D tIn; uniform vec2 uStep; void main(){ o = texture(tIn,uv0)*0.204; o += (texture(tIn,uv0+uStep*1.41)+texture(tIn,uv0-uStep*1.41))*0.288; o += (texture(tIn,uv0+uStep*3.3)+texture(tIn,uv0-uStep*3.3))*0.096; o += (texture(tIn,uv0+uStep*5.4)+texture(tIn,uv0-uStep*5.4))*0.014; }' });
-  const last = pass({ depthWrite: true, depthTest: true, depthFunc: THREE.AlwaysDepth, uniforms: { ...shared, ...view, tMain, tDepth, tCol, tFar, tGlow: { value: low[0].texture }, tCover: { value: volumes.tCover }, uSeed: { value: 0 } },
-    fragmentShader: `in vec2 uv0; out vec4 o; uniform sampler2D tMain,tCol,tFar,tGlow,tCover; uniform float uDens,uStorm,uTime,uSeed; uniform vec3 uSun; uniform vec4 uSand; ${DEPTH}
+  // Contact shadow. On a flat surface the depth halfway between two points is their average, so anything deeper than that sits in a corner.
+  const nook = new THREE.WebGLRenderTarget(4, 4, { format: THREE.RedFormat, depthBuffer: false });
+  const corner = pass({ uniforms: { tDepth, uLens: { value: new THREE.Vector4() } }, fragmentShader: `in vec2 uv0; out vec4 o; uniform sampler2D tDepth; uniform vec4 uLens; // near, pixels a metre covers at one metre, size
+    void main(){ float z = texture(tDepth, uv0).r, Z = uLens.x/max(1.0 - z, 1e-7); if (Z > 190.0) { o = vec4(1.0); return; }
+      float reach = 1.7, R = clamp(reach*uLens.y/Z, 2.5, 52.0), k = Z*Z/uLens.x, turn = fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(0.06711056,0.00583715))))*3.14159, s = 0.0; reach = R*Z/uLens.y;
+      for (int i = 0; i < 6; i++) { float a = turn + float(i)*2.39996, l = R*sqrt((float(i) + 0.6)/6.0); vec2 q = vec2(cos(a), sin(a))*l/uLens.zw; float m = (z - texture(tDepth, uv0 + q).r)*k, n = (z - texture(tDepth, uv0 - q).r)*k, lim = reach*1.6; float e = (clamp(m, -lim, lim) + clamp(n, -lim, lim))*0.5; s += smoothstep(0.03, 0.55, e/reach)*(1.0 - smoothstep(lim*1.2, lim*3.5, max(m, n))); }
+      o = vec4(1.0 - s/6.0*(1.0 - smoothstep(110.0, 190.0, Z))); }` });
+  const last = pass({ depthWrite: true, depthTest: true, depthFunc: THREE.AlwaysDepth, uniforms: { ...shared, ...view, tMain, tDepth, tCol, tFar, tGlow: { value: low[0].texture }, tCover: { value: volumes.tCover }, tNook: { value: nook.texture }, uNook: { value: 1 }, uSeed: { value: 0 } },
+    fragmentShader: `in vec2 uv0; out vec4 o; uniform sampler2D tMain,tCol,tFar,tGlow,tCover,tNook; uniform float uNook,uDens,uStorm,uTime,uSeed; uniform vec3 uSun; uniform vec4 uSand; ${DEPTH}
     float lies(float z, vec2 u, float D){ return z > 0.99999 ? 1.0 : smoothstep(D*0.72, D*1.16, away(z, u)); }
     void main(){ vec3 c = texture(tMain, uv0).rgb; float z = texture(tDepth, uv0).r, d = away(z, uv0); gl_FragDepth = z; bool sky = z > 0.99999;
+      if (!sky && uNook > 0.0 && d < 190.0) { vec2 h = 1.0/vec2(textureSize(tNook, 0)); float a = (texture(tNook, uv0 + h*vec2(0.5,1.5)).r + texture(tNook, uv0 + h*vec2(-1.5,0.5)).r + texture(tNook, uv0 + h*vec2(-0.5,-1.5)).r + texture(tNook, uv0 + h*vec2(1.5,-0.5)).r)*0.25; c *= mix(vec3(0.30,0.32,0.38), vec3(1.0), 1.0 - min(1.0, (1.0 - a)*1.5)*exp(-pow(d*uDens, 1.35))*(1.0 - uStorm*0.6)); }
       if (!sky) { vec3 p = uEye + mat3(uWorld)*(normalize(ray(uv0))*d); // shadows of the clouds, sliding over the land
         float up = ${(BASE + 60).toFixed(1)} - p.y; if (up > 0.0) { vec2 q = p.xz + uSun.xz/uSun.y*up; float h = texture(tCover, (q - vec2(uTime*3.0,0.0))/${SPAN.toFixed(1)}).r*${TALL.toFixed(1)}, k = smoothstep(40.0, 190.0, h); vec2 w = p.xz + uSun.xz/uSun.y*max(420.0-p.y,0.0) - uSand.xy; k = max(k*(1.0-uStorm), 0.75*uSand.w*smoothstep(uSand.z*0.95, uSand.z*0.65, length(w))*(1.0-uStorm)); c *= mix(vec3(1.0), vec3(0.56,0.61,0.68), (p.y < 0.5 ? 0.28 : 1.0)*k*exp(-pow(d*uDens, 1.35))); } }
       vec4 v = texture(tCol, uv0); float D = texture(tFar, uv0).r*1000.0, over = lies(z, uv0, D)*0.36; vec2 px = 1.0/vec2(textureSize(tDepth, 0)); for (int i = 0; i < 4; i++) { vec2 u = uv0 + px*vec2(i < 2 ? float(i)*2.0-1.0 : 0.0, i > 1 ? float(i)*2.0-5.0 : 0.0); over += lies(texture(tDepth, u).r, u, D)*0.16; } // the neighbours too, or hills get a bright rim
@@ -43,13 +51,14 @@ export function makePost(gl, scene, front, volumes, sea, quality) {
   }
 
   const at = new THREE.Vector3(), fwd = new THREE.Vector3();
-  return { main, mirror, mirrorSize: quality.mirror, uniforms: { tDepth, tCol, tFar },
-    fit() { gl.getDrawingBufferSize(size); main.setSize(size.x, size.y); low.forEach((t) => t.setSize(Math.max(4, size.x >> 2), Math.max(4, size.y >> 2))); volumes.fit(size.x, size.y); mirror.setSize(Math.max(4, Math.round(size.x * (this.mirrorSize || 0.1))), Math.max(4, Math.round(size.y * (this.mirrorSize || 0.1)))); },
+  return { main, mirror, mirrorSize: quality.mirror, corners: true, uniforms: { tDepth, tCol, tFar },
+    fit() { gl.getDrawingBufferSize(size); main.setSize(size.x, size.y); low.forEach((t) => t.setSize(Math.max(4, size.x >> 2), Math.max(4, size.y >> 2))); nook.setSize(Math.max(4, size.x >> 1), Math.max(4, size.y >> 1)); volumes.fit(size.x, size.y); mirror.setSize(Math.max(4, Math.round(size.x * (this.mirrorSize || 0.1))), Math.max(4, Math.round(size.y * (this.mirrorSize || 0.1)))); },
     /** wet: whether any sea is in view. hide: what the sea need not mirror. */
     render(cam, wet, hide) {
       const on = wet && this.mirrorSize > 0; if (on) reflect(cam, hide); sea.material.uniforms.uMirrorOn.value = on ? 1 : 0; sea.material.uniforms.tMirror.value = mirror.texture;
       gl.setRenderTarget(main); gl.render(scene, cam);
       view.uUnproj.value = cam.projectionMatrixInverse; for (const m of [bright, last]) m.uniforms.uUnproj.value = cam.projectionMatrixInverse; view.uWorld.value.copy(cam.matrixWorld); view.uEye.value.setFromMatrixPosition(cam.matrixWorld);
+      last.uniforms.uNook.value = this.corners ? 1 : 0; if (this.corners) { corner.uniforms.uLens.value.set(cam.near, cam.projectionMatrix.elements[5] * nook.height / 2, nook.width, nook.height); blit(gl, corner, nook); }
       const [a, b] = volumes.draw(cam); tCol.value = a; tFar.value = b;
       cam.getWorldDirection(fwd); const face = fwd.dot(SUN); at.copy(SUN).multiplyScalar(5000).add(view.uEye.value).project(cam); bright.uniforms.uAt.value.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, face > 0 ? Math.min(1, face * face * 1.6) * Math.max(0, 1 - Math.max(0, Math.hypot(at.x, at.y) - 1) * 0.7) : 0);
       blit(gl, bright, low[0]); for (const s of [1, 2.3]) for (const [x, y] of [[1, 0], [0, 1]]) { const from = low[y], to = low[1 - y]; blur.uniforms.tIn.value = from.texture; blur.uniforms.uStep.value.set(x * s / from.width, y * s / from.height); blit(gl, blur, to); }
