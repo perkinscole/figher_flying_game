@@ -1,12 +1,15 @@
-// Every sound is made here: no recordings.
+// Every noise is made here: no recordings. music.js and chatter.js play through the same way out.
 let ac, out, engine, wind, hiss; export const sound = { on: true };
 export function wake() {
-  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  if (ac) { if (ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {}); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ac = new AC(); out = ac.createGain(); out.gain.value = sound.on ? 0.5 : 0; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination);
   const n = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; hiss = n;
   const g = ac.createGain(), f = ac.createBiquadFilter(), a = ac.createOscillator(), b = ac.createOscillator(), chop = ac.createGain(), lfo = ac.createOscillator(), depth = ac.createGain(); a.type = b.type = 'sawtooth'; f.type = 'lowpass'; f.Q.value = 2; g.gain.value = 0; lfo.type = 'triangle'; depth.gain.value = 0.42; chop.gain.value = 0.6; lfo.connect(depth); depth.connect(chop.gain); a.connect(f); b.connect(f); f.connect(chop); chop.connect(g); g.connect(out); for (const o of [a, b, lfo]) o.start(); engine = { g, f, a, b, lfo };
   const w = ac.createBufferSource(), wf = ac.createBiquadFilter(), wg = ac.createGain(); w.buffer = n; w.loop = true; wf.type = 'bandpass'; wf.frequency.value = 500; wf.Q.value = 0.5; wg.gain.value = 0; w.connect(wf); wf.connect(wg); wg.connect(out); w.start(); wind = { g: wg, f: wf };
 }
+/** The way out to the speaker, once there is one. */
+export const deck = () => ac && { ac, out };
+document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume().catch(() => {}); });
 export function setOn(v) { sound.on = v; if (out) out.gain.setTargetAtTime(v ? 0.5 : 0, ac.currentTime, 0.05); }
 export function hum(thr, spd, storm, alive) { if (!ac) return; const t = ac.currentTime, hz = 34 + thr * 34 + spd * 0.16; engine.a.frequency.setTargetAtTime(hz, t, 0.12); engine.b.frequency.setTargetAtTime(hz * 1.507, t, 0.12); engine.lfo.frequency.setTargetAtTime(hz / 2.6, t, 0.12); engine.f.frequency.setTargetAtTime(260 + thr * 620, t, 0.12); engine.g.gain.setTargetAtTime(alive ? 0.05 + thr * 0.1 : 0, t, 0.15); wind.g.gain.setTargetAtTime(Math.min(0.3, spd / 900 + storm * 0.22), t, 0.3); wind.f.frequency.setTargetAtTime(330 + spd * 4 - storm * 160, t, 0.3); }
 function burst(len, freq, vol, type = 'lowpass', end = 80) { if (!ac || !sound.on || vol < 0.01) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = hiss; f.type = type; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(end, t + len); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f); f.connect(g); g.connect(out); s.start(t, Math.random()); s.stop(t + len); }
