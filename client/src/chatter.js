@@ -6,20 +6,21 @@ import { forward } from '../../shared/flight.js';
 import CALLS from './audio/calls.json';
 import { Radio, side } from './radio.js';
 import { music } from './music.js';
-import { deck, sound } from './sound.js';
+import { deck, renewed, sound } from './sound.js';
 
 const FILES = import.meta.glob('./audio/radio/*.mp3', { query: '?url', import: 'default', eager: true }), tapes = new Map(), KEEP = 24;
 const tapeOf = (id) => { let t = tapes.get(id); tapes.delete(id); t ||= fetch(FILES[`./audio/radio/${id}.mp3`]).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then((b) => new Promise((ok, no) => { deck().ac.decodeAudioData(b, ok, no); })); tapes.set(id, t); t.catch(() => tapes.delete(id)); if (tapes.size > KEEP) tapes.delete(tapes.keys().next().value); return t; };
 const time = () => performance.now() / 1000; let src = null, turn = 0, show = () => {};
 function say(key, i, c) {
   const words = c.lines[i], guess = 1 + words.length * 0.062, mine = ++turn; show(c.who, words);
-  if (deck() && sound.on) tapeOf(`${key}-${i}`).then((buf) => {
+  if (sound.on && deck()?.ac.state === 'running') tapeOf(`${key}-${i}`).then((buf) => {
     if (mine !== turn || !radio.air) return; const { ac, out } = deck(), g = ac.createGain(); src = ac.createBufferSource(); src.buffer = buf; g.gain.value = 1.15; src.connect(g); g.connect(out); src.start(); music.duck(true); radio.air.end = time() + buf.duration; src.onended = () => { g.disconnect(); if (mine === turn) music.duck(false); };
   }).catch(() => {}); // no signal: the words are still on the screen
   return guess;
 }
 const cut = () => { turn++; try { src?.stop(); } catch { /* it had ended */ } src = null; music.duck(false); };
 const radio = new Radio(CALLS, say, cut), call = (k) => radio.call(k, time()), later = (k, s) => setTimeout(() => call(k), s * 1000);
+renewed(() => { radio.hush(); tapes.clear(); });
 const slug = (n) => 'pirate.' + n.toLowerCase().replace(/ /g, '-');
 
 let S, met = false, up = null, was = {}, bandit = -99, anthem = -1e9, calm = 70, goal = '', goalAt = 0; const taunted = new Map();

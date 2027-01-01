@@ -233,7 +233,7 @@ pressed((c) => { if (!S.me) return; snd.wake(); if (c === 'KeyM') openMap(); if 
 document.body.classList.add('still'); if (ask.has('arcade')) { document.body.classList.add('arcade'); $('#invite').hidden = true; } $('#hold').hidden = true; const room = /^[A-Z]{4}$/.test((ask.get('room') || '').toUpperCase()) ? ask.get('room').toUpperCase() : ''; $('#name').value = (ask.get('name') || store.get('name') || '').slice(0, 14); if (room) $('#status').textContent = `Joining sky ${room}`;
 function enter() { const name = $('#name').value.trim() || 'Pilot'; store.set('name', name); $('#status').textContent = 'Calling the tower…'; $('#enter button').disabled = true; if (model) { drop(model); model = null; worn = ''; } net = new Net(name, room, hear, (why) => { if (joined) note('RADIO', why, 'bad'); else $('#status').textContent = why; }); }
 $('#enter').onsubmit = (e) => { e.preventDefault(); snd.wake(); enter(); }; // Phones keep quiet until a tap, and not all of them count the same part of it.
-for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => snd.wake(), { capture: true });
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => snd.wake(true), { capture: true });
 snd.wake(); music.play('title'); words();
 // Opened from the arcade, which has asked for the name already.
 if (ask.has('arcade') && ask.get('name')) enter();
