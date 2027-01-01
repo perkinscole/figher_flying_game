@@ -33,6 +33,10 @@ Progress (parts, planes, what is in the depot) is one small file per player in `
 - **Workshop:** at home. Swap engine, wings, tail, guns and body, paint the plane, build more planes, and buy flak guns.
 - **Weather:** sandstorms cross the desert and thunderstorms cross the green side. Inside, you can't see far, the wind shoves you, and no radar finds you. Sand wears down the hull, and lightning strikes.
 
+## Looks and speed
+
+Clouds and storms are worked out dot by dot, small, and laid over the scene. Trees within 300 metres (150 on phones) are made of sprays of leaves, those further off are simple crowns, and grass grows only round a camera that is near the ground. If a device can't keep up, the game eases off by itself: a coarser sky and less grass, no dark corners, fewer pixels, no mirror in the sea, and at last the light version with painted clouds, which it then uses for two days. `?sky=plain` shows the light version, `?low` the phone settings on a computer, and `?debug` adds `game.pose({ t, cam, look, plane, head })` in the console for pictures from a chosen spot.
+
 ## In the arcade
 
 `/?room=ABCD` opens the sky with that code, and any four letters work, so the arcade can pick the code (`preset`). With `arcade=1` and `name=`, the player goes straight in. The game has no voice chat of its own, and it leaves the bottom right corner free on computers for the arcade's Mute button. The cabinet picture is `art/planes.webp` (640 by 480).
@@ -51,7 +55,7 @@ The arcade's entry for it has the id `planes`:
 
 - `shared/`: what the server and the browser must agree on. `world.js` is the island, `flight.js` how planes fly, `weather.js` the storms, `parts.js` the parts, their numbers and their costs
 - `server/room.js`: one sky: hits, loot, raids, pirates. `store.js` keeps progress
-- `client/src/main.js`: the game on the screen. `plane.js` puts planes together from the parts in `planes.glb`, `paint.js` paints them, `land.js` is ground, sea and trees, `places.js` sets out airfields, towns, wrecks and the airship from the models in `scenery.glb`, `puffs.js` clouds, storms and smoke, `hud.js` the dials and the map, `shop.js` the workshop, `sound.js` the noises
+- `client/src/main.js`: the game on the screen. `plane.js` puts planes together from the parts in `planes.glb`, `paint.js` paints them, `land.js` is ground and sea, `nature.js` what the ground is made of (earth, leaves, farm fields, the dirt tracks), `plants.js` trees, bushes, grass and rocks, `places.js` sets out airfields, towns, wrecks and the airship from the models in `scenery.glb`, `sky.js` the clouds and storms you can fly through, `post.js` how a frame is put together (sea mirror, dark corners, clouds, glow, grading), `dust.js` sand, rain, dust devils and spray, `puffs.js` smoke and the light version of the clouds, `hud.js` the dials and the map, `shop.js` the workshop, `sound.js` the noises
 
 Each browser flies its own plane, so steering has no delay. The server checks that reports are possible, and decides hits and loot.
 

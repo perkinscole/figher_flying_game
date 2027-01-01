@@ -1,11 +1,11 @@
 // Soft sprites: clouds, storm walls, smoke, fire, dust. One draw call each for the sky and for the small stuff.
 import * as THREE from 'three';
 import { rng, lerp } from '../../shared/math.js';
-import { canvas } from './paint.js';
+import { canvas, noiseTex } from './paint.js';
 import { shared, FOG, CLEAR } from './look.js';
 
 const puff = () => { const r = rng(3), c = canvas(256, 256, (g) => { const blob = (x, y, s, a) => { const k = g.createRadialGradient(x, y, 0, x, y, s); k.addColorStop(0, `rgba(255,255,255,${a})`); k.addColorStop(0.6, `rgba(255,255,255,${a * 0.5})`); k.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = k; g.fillRect(0, 0, 256, 256); }; blob(128, 128, 88, 0.85); for (let i = 0; i < 70; i++) { const a = r() * 6.28, d = 22 + r() * 58; blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 12 + r() * 26, 0.28 + r() * 0.3); } g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 46; i++) { const a = r() * 6.28, d = 60 + r() * 60; blob(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, 8 + r() * 20, 0.35); } }); const t = new THREE.CanvasTexture(c); return t; };
-let tex; const puffTex = () => tex ||= puff();
+let tex; export const puffTex = () => tex ||= puff();
 
 function sheet(max, frag, blending) {
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -29,7 +29,7 @@ export function makeClouds(scene, quality) {
     for (let k = 0; k < n; k++) { const u = (r() + r() - 1) * 330 * big, w = (r() - 0.5) * 190 * big, heap = Math.max(0, 1 - Math.abs(u) / (330 * big)), y = r() * r() * 330 * big * heap; puffs.push([cx + Math.cos(lean) * u - Math.sin(lean) * w, cy + y, cz + Math.sin(lean) * u + Math.cos(lean) * w, (75 + r() * 95) * big * (0.65 + heap * 0.5), r() * 6.28, 0.72, (y / (260 * big)) - 0.25]); } }
   const wall = []; for (let i = 0; i < quality.wall; i++) { const a = i * 2.39996, ring = r() < 0.72; wall.push([Math.cos(a), Math.sin(a), ring ? 0.72 + r() * 0.34 : r() * 0.75, ring ? Math.pow(r(), 1.3) : 0.85 + r() * 0.2, 0.75 + r() * 0.6, r() * 6.28]); }
   const sand = CLEAR.sand.clone().convertLinearToSRGB(), rain = CLEAR.rain.clone().convertLinearToSRGB(); let list = [], tick = 0; const fwd = new THREE.Vector3();
-  return { update(cam, storms, t) {
+  return { mesh: s.mesh, update(cam, storms, t) {
     if (tick++ % 8) return; const c = cam.position; cam.getWorldDirection(fwd); list = [];
     const see = (x, y, z, size) => (x - c.x) * fwd.x + (y - c.y) * fwd.y + (z - c.z) * fwd.z > -size;
     for (const p of puffs) { const x = ((p[0] + t * 3 + 9500) % 19000) - 9500; if (see(x, p[1], p[2], p[3])) list.push([(x - c.x) ** 2 + (p[1] - c.y) ** 2 + (p[2] - c.z) ** 2, x, p[1], p[2], p[3], 1, 0.975, 0.93, 0.92, p[4], p[5], p[6]]); }
@@ -44,9 +44,14 @@ export function makeClouds(scene, quality) {
 
 /** Smoke, fire, sparks and dust. Fire adds light, smoke covers. */
 export function makeSmoke(scene, max) {
-  const s = sheet(max, `a *= col.a; if (a < 0.004) discard; vec3 n = normalize(rt*q.x + upv*q.y - v*0.6); vec3 c = col.rgb * mix(0.62 + 0.5*clamp(dot(n,uSun)*0.5+0.5,0.0,1.0), 1.0, ex.z); c = haze(c, v, d, uFog, uDens, uStorm); gl_FragColor = vec4(c*a, a*(1.0-ex.z*0.85));`, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  // Smoke wears away at its edges, lets the sun glow through where it is thin, and fades out softly where it meets something solid.
+  const s = sheet(max, `vec2 wq = q*0.5+0.5; float wear = texture2D(tN, wq*0.55 + ex.w).g; a = smoothstep(0.0, 1.0, a*1.5 - wear*(0.45 + (1.0-col.a)*0.5))*col.a; vec2 sc = gl_FragCoord.xy/uView;
+    if (uSoft > 0.5) { float z = texture2D(tDepth, sc).r*2.0-1.0, solid = uClip.y/(z + uClip.x); a *= clamp((solid - 1.0/gl_FragCoord.w)/2.5, 0.0, 1.0); a *= mix(1.0, texture2D(tCol, sc).a, smoothstep(0.55, 0.9, d/(texture2D(tFar, sc).r*1000.0))); }
+    if (a < 0.004) discard; vec3 n = normalize(rt*q.x + upv*q.y - v*0.6); float thin = pow(max(dot(v,uSun),0.0), 4.0)*(1.0-a)*(1.0-uStorm); vec3 c = col.rgb * mix(0.55 + 0.62*clamp(dot(n,uSun)*0.5+0.5,0.0,1.0) + thin*0.9, 1.0 + ex.z*0.35, ex.z); c = haze(c, v, d, uFog, uDens, uStorm); gl_FragColor = vec4(c*a, a*(1.0-ex.z*0.85));`, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
+  Object.assign(s.mesh.material.uniforms, { tN: { value: noiseTex() }, tDepth: { value: null }, tCol: { value: null }, tFar: { value: null }, uView: { value: new THREE.Vector2(1, 1) }, uClip: { value: new THREE.Vector2() }, uSoft: { value: 0 } });
+  s.mesh.material.fragmentShader = 'uniform sampler2D tN,tDepth,tCol,tFar; uniform vec2 uView,uClip; uniform float uSoft;\n' + s.mesh.material.fragmentShader;
   s.mesh.renderOrder = 6; scene.add(s.mesh); const live = [];
-  return { live,
+  return { live, mesh: s.mesh,
     add(o) { if (live.length >= max) live.shift(); live.push({ x: o.p[0], y: o.p[1], z: o.p[2], vx: o.v?.[0] || 0, vy: o.v?.[1] || 0, vz: o.v?.[2] || 0, s: o.s, grow: o.grow ?? 2, c: o.c, a: o.a ?? 0.6, life: o.life, age: 0, glow: o.glow || 0, turn: Math.random() * 6.28, slow: o.slow ?? 0.6, rise: o.rise || 0 }); },
-    update(dt, wind) { let n = 0; for (let i = 0; i < live.length; i++) { const p = live[i]; p.age += dt; if (p.age > p.life) continue; live[n++] = p; const k = Math.exp(-p.slow * dt); p.vx = lerp(wind[0], p.vx, k); p.vz = lerp(wind[2], p.vz, k); p.vy = p.vy * k + p.rise * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const f = p.age / p.life, hot = p.glow * (1 - f); put(s, n - 1, p.x, p.y, p.z, p.s + p.grow * p.age, p.c[0], p.c[1] * (p.glow ? 1 - f * 0.55 : 1), p.c[2] * (p.glow ? 1 - f : 1), p.a * (1 - f) * Math.min(1, p.age * 14 + 0.25), p.turn + p.age * 0.3, 1, hot, 0); } live.length = n; send(s, n); } };
+    update(dt, wind) { let n = 0; for (let i = 0; i < live.length; i++) { const p = live[i]; p.age += dt; if (p.age > p.life) continue; live[n++] = p; const k = Math.exp(-p.slow * dt); p.vx = lerp(wind[0], p.vx, k); p.vz = lerp(wind[2], p.vz, k); p.vy = p.vy * k + p.rise * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const f = p.age / p.life, hot = p.glow * (1 - f); put(s, n - 1, p.x, p.y, p.z, p.s + p.grow * p.age, p.c[0], p.c[1] * (p.glow ? 1 - f * 0.55 : 1), p.c[2] * (p.glow ? 1 - f : 1), p.a * (1 - f) * Math.min(1, p.age * 14 + 0.25), p.turn + p.age * 0.3, 1, hot, p.turn); } live.length = n; send(s, n); } };
 }
