@@ -10,6 +10,13 @@ export function wake(tap = false) {
 }
 /** Did that help? After a phone call or another app, an iPhone can refuse to go on, or say "running" while its clock stands still. */
 function check(tap) { if (asked && !tap) return; clearTimeout(asked); const was = ac, t = ac.currentTime; asked = setTimeout(() => { asked = 0; if (ac !== was || document.hidden) return; if (ac.state === 'running' && ac.currentTime > t) { ran = true; dead = false; } else if (ac.state === 'running' || (tap && ran)) dead = true; }, 600); }
+/** Once a second: is the clock moving? It can stop with no word from the phone. First a nudge, and if that doesn't help, a new way out at the next tap. */
+let seen = null, stuck = 0;
+setInterval(() => {
+  const at = performance.now(); if (!ac || document.hidden || ac.state !== 'running') { seen = null; return; } if (seen?.ac === ac && at - seen.at < 700) return;
+  if (seen?.ac !== ac) stuck = 0; else if (ac.currentTime > seen.t) { stuck = 0; dead = false; } else if (++stuck === 1) { const was = ac; was.suspend().catch(() => {}).then(() => { if (was === ac && !document.hidden) was.resume().catch(() => {}); }); } else dead = true;
+  seen = ac && { ac, at, t: ac.currentTime };
+}, 1000);
 /** Back from another app or tab. Asks even if it says it is running: it may still be on its way to sleep. */
 function back() { if (!ac || document.hidden) return; ac.resume().catch(() => {}); check(false); }
 function build() {
