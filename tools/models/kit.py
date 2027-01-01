@@ -14,6 +14,7 @@ TONE = {k: (lin(c), m, r) for k, (c, m, r) in {
     'steel': ('#85827a', .92, .36), 'iron': ('#56544e', .85, .45), 'gun': ('#3b3c3e', .85, .36), 'dark': ('#1d1c1b', .3, .7), 'soot': ('#0d0c0c', 0, .95),
     'brass': ('#b58a3e', .92, .3), 'copper': ('#7d4629', .9, .4), 'burnt': ('#54392c', .75, .55), 'red': ('#9c2f22', .25, .45), 'yellow': ('#d99a1c', .15, .4),
     'rubber': ('#191817', 0, .88), 'leather': ('#5d3a22', 0, .75), 'primer': ('#59603f', .2, .6), 'cream': ('#e6d8b4', 0, .6), 'skinf': ('#b98a68', 0, .7), 'hose': ('#4a2018', .1, .6), 'wood': ('#7a5532', 0, .7),
+    'stone': ('#b8a88a', 0, .85), 'bag': ('#9a8560', 0, .95), 'canvas': ('#5a5a40', 0, .95), 'rusty': ('#6e4028', .35, .8), 'slate': ('#4a5054', .3, .6), 'window': ('#1c2a30', .6, .15), 'lit': ('#ffce7a', 0, .4), 'orange': ('#c4552a', .1, .6), 'white': ('#d8d2c2', 0, .6), 'green': ('#4f6048', .2, .6), 'blue': ('#4a6578', .2, .6), 'hull': ('#8d8676', .55, .5), 'hulld': ('#5b5a54', .6, .5),
     'red_light': ('#ff4a28', 0, .3), 'green_light': ('#6dffa8', 0, .3), 'lamp': ('#ffe9b8', 0, .2)}.items()}
 
 class Part:
@@ -45,11 +46,11 @@ class Part:
             rows.append(row)
         own = bin == 'body' and abs(x) > 1
         s.grid(bin, rows, tone, uv=(lambda i, j: ((rs[i][0] + 4.1) / 9.4, 1 - j / n)) if own else None, skip=(lambda i, j: skip(rs[i][0], rs[i + 1][0], (j + .5) / n)) if skip else None, caps=caps, flip=flip)
-    def lathe(s, bin, prof, n=16, at=(0, 0, 0), aim=(0, 0, 1), tone='steel', caps=(True, True), scale=(1, 1), turn=0, smooth=True):
+    def lathe(s, bin, prof, n=16, at=(0, 0, 0), aim=(0, 0, 1), tone='steel', caps=(True, True), scale=(1, 1), turn=0, smooth=True, uv=None):
         """Turned on a lathe: prof is (distance along the axis, radius)."""
         m = Vector((0, 0, 1)).rotation_difference(Vector(aim)).to_matrix(); at = Vector(at)
         rows = [[at + m @ Vector((math.sin(a) * max(r, 1e-4) * scale[0], math.cos(a) * max(r, 1e-4) * scale[1], z)) for a in (turn + j / n * math.tau for j in range(n))] for z, r in prof]
-        s.grid(bin, rows, tone, caps=tuple(c and prof[i][1] > .002 for i, c in zip((0, -1), caps)), flip=True, smooth=smooth)
+        s.grid(bin, rows, tone, caps=tuple(c and prof[i][1] > .002 for i, c in zip((0, -1), caps)), flip=True, smooth=smooth, uv=uv)
     def ball(s, bin, r, at, tone='steel', n=10, squash=(1, 1, 1), half=False):
         k = max(3, n // 2); rows = []
         for i in range(k + 1):
@@ -136,7 +137,12 @@ def body_uv(p, ref=None):
     if abs(p.x) < 1e-4 and p.y < 0: v = 0 if ref is None or ref < .5 else 1
     if ref is not None: v += round(ref - v)
     return ((p.z + 4.1) / 9.4, 1 - v)
-def finish(part, lod, rays=40, keep=.22):
+TILED = {'hull': 24, 'brick': 4, 'tile': 6, 'plaster': 5, 'plank': 4}  # metres for one picture
+def tiled(pts, size):
+    n = (pts[1] - pts[0]).cross(pts[2] - pts[0]); a = [abs(c) for c in n]
+    if a[1] > max(a[0], a[2]) * 2.2: return [(p.x / size, p.z / size) for p in pts]
+    return [((p.z if a[0] > a[2] else p.x) / size, -p.y / size) for p in pts]
+def finish(part, lod, rays=40, keep=.22, reach=1.3):
     """Makes one Blender object for each bin, with shade from nearby surfaces baked into the points."""
     bins = {}
     for f in part.faces:
@@ -159,6 +165,7 @@ def finish(part, lod, rays=40, keep=.22):
             if bin == 'body' and not uvs:
                 mid = sum(pts, Vector()) / len(pts); ref = (math.atan2(-mid.x, -mid.y) / math.tau) % 1
                 uvs = [body_uv(p, ref) for p in pts]
+            elif bin in TILED and not uvs: uvs = tiled(pts, TILED[bin])
             elif bin == 'wing' and not uvs: uvs = [(.5 + p.x / part.full * .5, .1) for p in pts]
             elif bin in ('works', 'glow', 'glass'): uvs = [(t[1], t[2]) if t else (0, 0)] * len(pts)
             for l, u in zip(f.loops, uvs): l[uvl].uv = (u[0], 1 - u[1])
@@ -176,10 +183,10 @@ def finish(part, lod, rays=40, keep=.22):
             for i, v in enumerate(me.vertices):
                 p, n = Vector((v.co.x, v.co.z, -v.co.y)), nr[i].vector; n = Vector((n.x, n.z, -n.y))
                 if n.length < .1: continue
-                m = Vector((0, 0, 1)).rotation_difference(n).to_matrix(); p = p + n * .012; lit = 0
+                m = Vector((0, 0, 1)).rotation_difference(n).to_matrix(); p = p + n * .009 * reach; lit = 0
                 for d in dirs:
-                    h = tree.ray_cast(p, m @ d, 1.3)
-                    lit += 1 if h[0] is None else min(1, h[3] / 1.3) ** .8 * .75
+                    h = tree.ray_cast(p, m @ d, reach)
+                    lit += 1 if h[0] is None else min(1, h[3] / reach) ** .8 * .75
                 a = .16 + .84 * (lit / rays) ** 1.25; q = c[i].color; c[i].color = (q[0] * a, q[1] * a, q[2] * a, 1)
         for a in [a.name for a in me.attributes if a.name == 'fin']: me.attributes.remove(me.attributes[a])
         me.color_attributes.active_color = me.color_attributes['Color']; me.color_attributes.render_color_index = 0
