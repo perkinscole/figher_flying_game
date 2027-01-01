@@ -1,7 +1,9 @@
 // Thumbs, keys and mouse, all turned into the same few wishes.
 import { clamp } from '../../shared/math.js';
 const $ = (s) => document.querySelector(s);
-export const input = { x: 0, y: 0, fire: false, boost: false, brake: false, invert: false };
+export const input = { x: 0, y: 0, fire: false, boost: false, brake: false, invert: false, touch: false };
+/** The stick and the buttons are for fingers. A computer has keys and a mouse, until somebody touches its screen. */
+const fingers = () => { input.touch = true; document.body.classList.add('touch'); }; if (matchMedia('(pointer: coarse)').matches) fingers(); addEventListener('touchstart', fingers, { passive: true, capture: true });
 const keys = new Set(), held = new Map(), stick = { id: null, x: 0, y: 0 }, mouse = { x: 0, y: 0, used: false, down: false };
 const pads = $('#pads'), ring = $('#stick'), nub = ring.firstElementChild, REACH = 52;
 

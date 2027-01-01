@@ -32,9 +32,9 @@ function roomFor(code) {
 }
 const wss = new WebSocketServer({ server: http, path: '/sky', maxPayload: 4096 });
 wss.on('connection', (ws) => {
-  let room, me, count = 0; ws.alive = true;
-  const calm = setInterval(() => { count = 0; }, 1000), late = setTimeout(() => { if (!me) ws.close(); }, 8000);
-  ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => {});
+  let room, me, count = 0; ws.missed = 0;
+  const calm = setInterval(() => { count = 0; }, 1000), late = setTimeout(() => { if (!me) ws.close(); }, 30000);
+  ws.on('pong', () => { ws.missed = 0; }); ws.on('error', () => {});
   ws.on('message', (raw) => {
     if (++count > 90) return ws.close(1008, 'too much');
     let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
@@ -51,7 +51,7 @@ wss.on('connection', (ws) => {
   ws.on('close', () => { clearInterval(calm); clearTimeout(late); if (me) room.leave(me); });
 });
 setInterval(() => {
-  for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); }
+  for (const ws of wss.clients) { if (ws.missed > 2) { ws.terminate(); continue; } ws.missed++; ws.ping(); }
   for (const [c, r] of rooms) if (!r.people.size && r.empty > 60) { r.close(); rooms.delete(c); }
 }, 15000).unref();
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { saveAll(); process.exit(0); });
