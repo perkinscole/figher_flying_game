@@ -12,7 +12,7 @@ import { makeVolumes, tellStorms } from './sky.js';
 import { makePost } from './post.js';
 import { makeDust } from './dust.js';
 import { makePlaces } from './places.js';
-import { buildPlane } from './plane.js';
+import { buildPlane, loadPlanes } from './plane.js';
 import { Net, store } from './net.js';
 import { input, read, pressed } from './input.js';
 import { draw, drawMap, fit as fitHud, veiled } from './hud.js';
@@ -21,8 +21,10 @@ import * as snd from './sound.js';
 
 const $ = (s) => document.querySelector(s), ask = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, weak = touch || ask.has('low');
 const quality = weak ? { far: false, trees: 1900, treeFar: 1250, clouds: 38, wall: 90, shadow: 1024, dpr: 1.75, steps: 44, suns: 2, cloudSize: 0.3, mirror: 0.3, grains: 1100, veils: 60 } : { far: true, trees: 5200, treeFar: 1900, clouds: 64, wall: 150, shadow: 2048, dpr: 2, steps: 72, suns: 3, cloudSize: 0.4, mirror: 0.45, grains: 2800, veils: 130 };
+const models = loadPlanes(); models.catch(() => {});
 await Promise.race([Promise.all(['700 20px', '600 20px', 'italic 800 20px'].map((f) => document.fonts.load(f + ' "Barlow Condensed"'))), new Promise((r) => setTimeout(r, 2500))]);
 
+await models;
 /* ---- the world ---- */
 // ?sky=plain is the light version: painted clouds and no mirror. Slow machines drop to it by themselves, and remember for two days.
 let plainSky = ask.get('sky') === 'plain' || Date.now() - store.get('plainSky') < 2 * 864e5;
@@ -93,7 +95,7 @@ const news = {
 };
 const hear = (m) => news[m.k]?.(m);
 function drop(m) { scene.remove(m.group); m.free(); }
-let worn = ''; function dress() { const pl = S.prof.planes[S.prof.at], k = JSON.stringify([pl.fit, pl.paint, pl.no]); st = statsOf(pl.fit, S.hold.length); S.max = st.hp; S.stall = st.stall; if (k !== worn || !model) { if (worn && shop.open) { snd.wrench(); for (let i = 0; i < 8; i++) smoke.add({ p: S.me.p.map((v, n) => v + (Math.random() - 0.5) * (n === 1 ? 2 : 8)), s: 1, grow: 3, c: [0.75, 0.7, 0.6], a: 0.35, life: 0.9 }); } worn = k; if (model) drop(model); model = buildPlane(pl.fit, pl.paint, pl.no); scene.add(model.group); } holdText(); }
+let worn = ''; function dress() { const pl = S.prof.planes[S.prof.at], k = JSON.stringify([pl.fit, pl.paint, pl.no]); st = statsOf(pl.fit, S.hold.length); S.max = st.hp; S.stall = st.stall; if (k !== worn || !model) { if (worn && shop.open) { snd.wrench(); for (let i = 0; i < 8; i++) smoke.add({ p: S.me.p.map((v, n) => v + (Math.random() - 0.5) * (n === 1 ? 2 : 8)), s: 1, grow: 3, c: [0.75, 0.7, 0.6], a: 0.35, life: 0.9 }); } worn = k; if (model) drop(model); model = buildPlane(pl.fit, pl.paint, pl.no, true); scene.add(model.group); } holdText(); }
 
 /* ---- things that go bang ---- */
 function explode(p, v) { const d = dist(p, cam.position.toArray()); snd.boom(clamp(1 - d / 2200, 0.05, 1)); if (d < 300) shake = 1; for (let i = 0; i < 16; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 7), v: v.map((q) => q * 0.35 + (Math.random() - 0.5) * 34), s: 3 + Math.random() * 4, grow: 9, c: [1, 0.72, 0.3], a: 0.95, life: 0.5 + Math.random() * 0.6, glow: 1, slow: 2.2 }); for (let i = 0; i < 24; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 8), v: v.map((q) => q * 0.3 + (Math.random() - 0.5) * 24), s: 4 + Math.random() * 3, grow: 6, c: [0.1, 0.085, 0.07], a: 0.8, life: 2.5 + Math.random() * 3, slow: 1.4, rise: 3 }); for (let i = 0; i < 26; i++) smoke.add({ p, v: v.map((q, n) => q * 0.4 + (Math.random() - (n === 1 ? 0.3 : 0.5)) * 90), s: 0.5 + Math.random() * 0.5, grow: 0.2, c: [1, 0.78, 0.38], a: 1, life: 0.9 + Math.random() * 1.1, glow: 1, slow: 0.5, rise: -24 }); }
@@ -140,7 +142,7 @@ function frame(t) {
   // A steady 30 a second that two steps didn't change is a phone saving its battery, not a slow one. Leave it be.
   slowT += Math.min(real, 0.12); if (++frames === 50) { const ms = slowT * 20; frames = slowT = 0; slow = ms > 26 && !document.hidden && !idle.pose ? slow + 1 : 0; if (t > 6000 && slow > 1 && !(eased > 1 && ms > 32.3 && ms < 34.5)) { easier(); slow = 0; } }
 }
-function idle(t) { if (!model) { const a = parking(BASES[5]); model = buildPlane({ ...STARTER, wings: 'crank' }, 'olive', 308); scene.add(model.group); put(model, a.p, newPlane(a.p, a.head).q); model.turn(0, true, 9); idle.at = new THREE.Vector3(...a.p); } if (idle.pose) { const q = idle.pose; cam.position.set(...q.cam); cam.lookAt(...q.look); model.group.visible = !!q.plane; if (q.plane) { put(model, q.plane, newPlane(q.plane, q.head || 0).q); model.turn(1, false, 1); } return; } const a = t / 9000 + 2.2, r = cam.aspect < 1 ? 27 : 23; cam.position.set(idle.at.x + Math.sin(a) * r, idle.at.y + 5.5, idle.at.z + Math.cos(a) * r); cam.lookAt(idle.at.x, idle.at.y + (cam.aspect < 1 ? 0.5 : 1.5), idle.at.z); }
+function idle(t) { if (!model) { const a = parking(BASES[5]); model = buildPlane({ ...STARTER, wings: 'crank' }, 'olive', 308, true); scene.add(model.group); put(model, a.p, newPlane(a.p, a.head).q); model.turn(0, true, 9); idle.at = new THREE.Vector3(...a.p); } if (idle.pose) { const q = idle.pose; cam.position.set(...q.cam); cam.lookAt(...q.look); model.group.visible = !!q.plane; if (q.plane) { put(model, q.plane, newPlane(q.plane, q.head || 0).q); model.turn(1, false, 1); } return; } const a = t / 9000 + 2.2, r = cam.aspect < 1 ? 27 : 23; cam.position.set(idle.at.x + Math.sin(a) * r, idle.at.y + 5.5, idle.at.z + Math.cos(a) * r); cam.lookAt(idle.at.x, idle.at.y + (cam.aspect < 1 ? 0.5 : 1.5), idle.at.z); }
 
 function play(dt, T, t) {
   const me = S.me, air1 = weatherAt(...me.p, T, S.storms); read(dt); const use = shop.open || S.dead ? { x: 0, y: 0 } : input;
@@ -210,7 +212,8 @@ $('#shopBtn').onclick = () => { spin = -S.head + 2.5; tilt = 0.3; shop.show(S.pr
 let shopDrag = null; $('#pads').addEventListener('pointerdown', (e) => { snd.wake(); if (shop.open) shopDrag = [e.clientX, e.clientY]; }); $('#pads').addEventListener('pointermove', (e) => { if (!shopDrag) return; spin -= (e.clientX - shopDrag[0]) * 0.009; tilt = clamp(tilt + (e.clientY - shopDrag[1]) * 0.006, 0.03, 1.3); shopDrag = [e.clientX, e.clientY]; }); addEventListener('pointerup', () => { shopDrag = null; }); addEventListener('pointercancel', () => { shopDrag = null; });
 const openMap = () => { const m = $('#map'); m.hidden = !m.hidden; if (!m.hidden) drawMap($('#map canvas'), S, map); }; $('#mapBtn').onclick = openMap; $('#map .x').onclick = () => close($('#map'));
 $('#map canvas').onclick = (e) => { const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 * WORLD - WORLD, z = (e.clientY - r.top) / r.height * 2 * WORLD - WORLD, list = [...WRECKS, ...CAMPS, PORT, ...BASES.filter((b) => b === S.home || S.owner(b.id))].map((q) => [Math.hypot(q.x - x, q.z - z), q]).sort((a, b) => a[0] - b[0]), q = list[0]; if (q[0] > 800) return; picked = pin(q[1]); if (q[1].kind === 'base') picked.label = q[1] === S.home ? 'HOME' : S.owner(q[1].id).name.toUpperCase(); course(); drawMap(e.target, S, map); setTimeout(() => close($('#map')), 350); };
-input.invert = store.get('invert') !== '0'; // like a real stick: pull back to climb snd.setOn(store.get('sound') !== '0');
+input.invert = store.get('invert') !== '0'; // like a real stick: pull back to climb
+snd.setOn(store.get('sound') !== '0');
 const words = () => { $('#invert').textContent = `Stick up: ${input.invert ? 'nose down' : 'nose up'}`; $('#sound').textContent = `Sound: ${snd.sound.on ? 'on' : 'off'}`; $('#room').textContent = `SKY ${S.code}`; $('#crew').replaceChildren(...[{ name: 'You', kills: S.prof?.kills }, ...[...folk.values()].filter((f) => !f.bot)].map((f) => { const p = document.createElement('span'); p.textContent = f.kills === undefined ? f.name : `${f.name}: ${f.kills} shot down, ${S.prof.runs} hauls home`; return p; })); };
 $('#menuBtn').onclick = () => { words(); $('#invite').textContent = 'Copy invite link'; $('#menu').hidden = false; }; $('#menu .x').onclick = () => close($('#menu')); $('#invert').onclick = () => { input.invert = !input.invert; store.set('invert', input.invert ? '1' : '0'); words(); }; $('#sound').onclick = () => { snd.setOn(!snd.sound.on); store.set('sound', snd.sound.on ? '1' : '0'); words(); };
 $('#invite').onclick = async () => { const url = `${location.origin}${location.pathname}?room=${S.code}`; try { await navigator.clipboard.writeText(url); $('#invite').textContent = 'Copied. Send it to a friend'; } catch { $('#invite').textContent = url; } };
