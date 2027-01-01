@@ -1,0 +1,589 @@
+{
+ "ready": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "Good morning, pilot. The runway is clear and the sky is all yours.",
+   "Tower here. Wind is calm, engine sounds angry. Cleared for takeoff.",
+   "Runway's yours, pilot. Bring us back something shiny."
+  ]
+ },
+ "takeoff": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 60,
+  "lines": [
+   "Wheels up! Go get 'em, pilot.",
+   "You're airborne. Good hunting out there.",
+   "Clean takeoff. Make them remember your name.",
+   "There she goes. Fly fast, come home heavy."
+  ]
+ },
+ "home.near": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 90,
+  "lines": [
+   "I see you, pilot. Bring her in nice and slow.",
+   "Runway's lit. Hold the brake and let her settle.",
+   "Welcome back. The whole crew's watching, so make it pretty."
+  ]
+ },
+ "home.down": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 60,
+  "lines": [
+   "Wheels down. Welcome home.",
+   "Nice landing. I've seen worse. I've seen you do worse."
+  ]
+ },
+ "banked": {
+  "who": "CHIEF",
+  "pri": 2,
+  "gap": 20,
+  "lines": [
+   "Loot's in the depot. Good haul, boss.",
+   "That's all of it, safe and sound. Drinks are on you.",
+   "Ha! Look at all this junk. Beautiful."
+  ]
+ },
+ "full": {
+  "who": "CHIEF",
+  "pri": 2,
+  "gap": 60,
+  "lines": [
+   "That's it, we're full! Get us home before someone notices.",
+   "Not one more bolt will fit. Turn her around, boss.",
+   "Hold's packed tight. Every pirate out here can smell it."
+  ]
+ },
+ "part": {
+  "who": "CHIEF",
+  "pri": 2,
+  "gap": 20,
+  "lines": [
+   "Oh, that's a good one. Bolt that on and we're dangerous.",
+   "Well, well. A whole part, hardly any bullet holes."
+  ]
+ },
+ "scrap": {
+  "who": "CHIEF",
+  "pri": 1,
+  "gap": 45,
+  "lines": [
+   "Keep her still. I'm cutting it loose.",
+   "Give me a few seconds, boss. Watch the sky."
+  ]
+ },
+ "picked": {
+  "who": "CHIEF",
+  "pri": 1,
+  "gap": 60,
+  "lines": [
+   "Somebody beat us to it. Nothing left but rust."
+  ]
+ },
+ "camp.rob": {
+  "who": "CHIEF",
+  "pri": 2,
+  "gap": 60,
+  "lines": [
+   "Grab everything that isn't nailed down!",
+   "Hurry, hurry! They'll be back any second."
+  ]
+ },
+ "raid.rob": {
+  "who": "CHIEF",
+  "pri": 2,
+  "gap": 60,
+  "lines": [
+   "Nobody home. Help yourself, boss.",
+   "Their front door's wide open. Load it up!"
+  ]
+ },
+ "raid.alarm": {
+  "who": "TOWER",
+  "pri": 3,
+  "gap": 20,
+  "lines": [
+   "We're being robbed! Get back here, now!",
+   "Thief on the airfield! They're taking everything!",
+   "All planes, home base is under attack! Get back here!"
+  ]
+ },
+ "six": {
+  "who": "TOWER",
+  "pri": 3,
+  "gap": 14,
+  "lines": [
+   "Bandit on your six! Break, break!",
+   "Check your tail, pilot! He's right behind you!",
+   "Behind you! Turn, turn, turn!"
+  ]
+ },
+ "left": {
+  "who": "TOWER",
+  "pri": 3,
+  "gap": 16,
+  "lines": [
+   "Bandit, coming in on your left!",
+   "Trouble on your left wing!"
+  ]
+ },
+ "right": {
+  "who": "TOWER",
+  "pri": 3,
+  "gap": 16,
+  "lines": [
+   "Bandit, coming in on your right!",
+   "Trouble on your right wing!"
+  ]
+ },
+ "ahead": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 16,
+  "lines": [
+   "Bandit dead ahead. Guns ready.",
+   "Pirate, twelve o'clock. Light him up."
+  ]
+ },
+ "kill": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 6,
+  "lines": [
+   "Splash one! Beautiful shooting!",
+   "He's going down! Go get that loot.",
+   "Got him! That's one less pirate.",
+   "Direct hit! Oh, that was lovely."
+  ]
+ },
+ "kill.pilot": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 6,
+  "lines": [
+   "That was no pirate. That was a pilot. Nice shot, though.",
+   "Rival down! They're going to be very cross with you."
+  ]
+ },
+ "hurt": {
+  "who": "CHIEF",
+  "pri": 2,
+  "gap": 45,
+  "lines": [
+   "We're leaking something, boss. Possibly everything.",
+   "She's taking a beating! Ease up, will you?"
+  ]
+ },
+ "dying": {
+  "who": "CHIEF",
+  "pri": 3,
+  "gap": 30,
+  "lines": [
+   "We're on fire! Get us on the ground!",
+   "One more hit and we're walking home!",
+   "The engine's coming apart! Land this thing!"
+  ]
+ },
+ "hot": {
+  "who": "CHIEF",
+  "pri": 2,
+  "gap": 40,
+  "lines": [
+   "Guns are cooked! Let them breathe!",
+   "You melted the barrels again. Short bursts, boss!"
+  ]
+ },
+ "stall": {
+  "who": "CHIEF",
+  "pri": 3,
+  "gap": 20,
+  "lines": [
+   "Too slow! Give her some throttle!",
+   "We're dropping like a stone! Nose down!"
+  ]
+ },
+ "flak": {
+  "who": "TOWER",
+  "pri": 3,
+  "gap": 40,
+  "lines": [
+   "Flak! Flak! Get out of there!",
+   "Ground guns are shooting at you. Stay low and keep moving!"
+  ]
+ },
+ "sand": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 60,
+  "lines": [
+   "Sandstorm ahead. Go around it, or hide inside it.",
+   "Big wall of sand on your nose, pilot. Your call."
+  ]
+ },
+ "sand.in": {
+  "who": "CHIEF",
+  "pri": 2,
+  "gap": 90,
+  "lines": [
+   "I can't see my own hands! Keep her level!",
+   "Sand in the engine. Sand in my teeth. Get us out of here!"
+  ]
+ },
+ "rain": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 60,
+  "lines": [
+   "Thunderstorm ahead. It's going to get rough.",
+   "Dark clouds on your nose. Mind the lightning."
+  ]
+ },
+ "rain.in": {
+  "who": "CHIEF",
+  "pri": 2,
+  "gap": 90,
+  "lines": [
+   "Hold on to something! This is going to be bumpy!",
+   "No radar in here. Nobody can see us, and we can't see them."
+  ]
+ },
+ "struck": {
+  "who": "CHIEF",
+  "pri": 3,
+  "gap": 15,
+  "lines": [
+   "We've been hit by lightning! I can taste colors!",
+   "Lightning! Is everything still attached?"
+  ]
+ },
+ "down": {
+  "who": "TOWER",
+  "pri": 3,
+  "gap": 5,
+  "lines": [
+   "We lost the signal. Pilot, do you read? Pilot?",
+   "Plane down, plane down! Send the crew out.",
+   "That looked expensive. Come on home, we'll build you another."
+  ]
+ },
+ "join": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 20,
+  "lines": [
+   "New plane in the sky. Friend or thief, I couldn't say.",
+   "Another pilot just took the field. Keep one eye open."
+  ]
+ },
+ "left.sky": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 30,
+  "lines": [
+   "One pilot just dropped off the board."
+  ]
+ },
+ "port": {
+  "who": "MERIDIAN",
+  "pri": 2,
+  "gap": 120,
+  "lines": [
+   "This is the Meridian. You are clear to land on deck. Do not scratch it.",
+   "Meridian deck to pilot. We buy everything, and we ask nothing."
+  ]
+ },
+ "port.sold": {
+  "who": "MERIDIAN",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "Pleasure doing business. We kept our fifth, naturally.",
+   "Sold. Now kindly move your aircraft, there's a queue."
+  ]
+ },
+ "sea": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 60,
+  "lines": [
+   "There's nothing out there but water, pilot. Turn back."
+  ]
+ },
+ "idle": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 1,
+  "lines": [
+   "Quiet out there. I don't like quiet.",
+   "Tower to all pilots. Whoever took my sandwich, I will find out.",
+   "If you see the Meridian, wave. They hate that.",
+   "Fuel's good, sky's clear, and somebody out there has your stuff.",
+   "Remember, pilot. A full hold is worth nothing until it's home.",
+   "Keep your eyes moving. The one that gets you is the one you don't see."
+  ]
+ },
+ "idle.chief": {
+  "who": "CHIEF",
+  "pri": 1,
+  "gap": 1,
+  "lines": [
+   "That rattle is new. I'm sure it's fine.",
+   "I fixed the left wing with a spoon. Don't pull too hard.",
+   "You fly, I pray. Good system.",
+   "When this is over, I'm opening a bakery."
+  ]
+ },
+ "go.0": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "There's a wreck at Broken Mule. Should be good scrap."
+  ]
+ },
+ "go.1": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "Setting your course for Old Ashford Strip. Go see what's left of it."
+  ]
+ },
+ "go.2": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "Something shiny at Number Nine. First one there keeps it."
+  ]
+ },
+ "go.3": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "There's a wreck at The Long Skid. Should be good scrap."
+  ]
+ },
+ "go.4": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "Setting your course for Widow's Field. Go see what's left of it."
+  ]
+ },
+ "go.5": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "Something shiny at Lost Courier. First one there keeps it."
+  ]
+ },
+ "go.6": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "There's a wreck at Tin Orchard. Should be good scrap."
+  ]
+ },
+ "go.7": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "Setting your course for Dry Dock. Go see what's left of it."
+  ]
+ },
+ "go.8": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "Something shiny at Hangman's Turn. First one there keeps it."
+  ]
+ },
+ "go.9": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "There's a wreck at The Quarry. Should be good scrap."
+  ]
+ },
+ "go.10": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "Setting your course for Salt Strip. Go see what's left of it."
+  ]
+ },
+ "go.11": {
+  "who": "TOWER",
+  "pri": 1,
+  "gap": 90,
+  "lines": [
+   "Something shiny at Mad Barber's. First one there keeps it."
+  ]
+ },
+ "go.camp.0": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 90,
+  "lines": [
+   "Cinder Flats is a pirate camp. They've got guns on the ground, so come in low."
+  ]
+ },
+ "go.camp.1": {
+  "who": "TOWER",
+  "pri": 2,
+  "gap": 90,
+  "lines": [
+   "You're headed for Gallows Green. The pirates there do not like visitors."
+  ]
+ },
+ "pirate.mad-hattie": {
+  "who": "MAD HATTIE",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "Ha ha! Mad Hattie's got you now, sweetheart!",
+   "Ooh, a little tin bird! Come to Hattie!"
+  ]
+ },
+ "pirate.mad-hattie.down": {
+  "who": "MAD HATTIE",
+  "pri": 2,
+  "gap": 5,
+  "lines": [
+   "No! Not my hat!"
+  ]
+ },
+ "pirate.one-eyed-lou": {
+  "who": "ONE-EYED LOU",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "One eye's all I need to hit you.",
+   "Drop the cargo, kid, and nobody cries."
+  ]
+ },
+ "pirate.one-eyed-lou.down": {
+  "who": "ONE-EYED LOU",
+  "pri": 2,
+  "gap": 5,
+  "lines": [
+   "I did not see that coming."
+  ]
+ },
+ "pirate.sooty-pete": {
+  "who": "SOOTY PETE",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "Oi! That's Sooty Pete's sky you're flying in!",
+   "Gonna paint you black and smoky, pal!"
+  ]
+ },
+ "pirate.sooty-pete.down": {
+  "who": "SOOTY PETE",
+  "pri": 2,
+  "gap": 5,
+  "lines": [
+   "Aw, I just washed this plane!"
+  ]
+ },
+ "pirate.grim-dottie": {
+  "who": "GRIM DOTTIE",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "Good afternoon. I shall be shooting you down now.",
+   "Do hold still, dear. This won't take long."
+  ]
+ },
+ "pirate.grim-dottie.down": {
+  "who": "GRIM DOTTIE",
+  "pri": 2,
+  "gap": 5,
+  "lines": [
+   "Oh. How terribly rude."
+  ]
+ },
+ "pirate.knuckles": {
+  "who": "KNUCKLES",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "Knuckles gonna punch you out of the sky!",
+   "Nice plane. I want it."
+  ]
+ },
+ "pirate.knuckles.down": {
+  "who": "KNUCKLES",
+  "pri": 2,
+  "gap": 5,
+  "lines": [
+   "Ow! Ow! No fair!"
+  ]
+ },
+ "pirate.the-dentist": {
+  "who": "THE DENTIST",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "The Dentist will see you now. Open wide.",
+   "You may feel a little pinch."
+  ]
+ },
+ "pirate.the-dentist.down": {
+  "who": "THE DENTIST",
+  "pri": 2,
+  "gap": 5,
+  "lines": [
+   "This appointment is cancelled!"
+  ]
+ },
+ "pirate.black-marge": {
+  "who": "BLACK MARGE",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "You're in my sky, and the toll is everything you've got.",
+   "Black Marge never misses twice."
+  ]
+ },
+ "pirate.black-marge.down": {
+  "who": "BLACK MARGE",
+  "pri": 2,
+  "gap": 5,
+  "lines": [
+   "You'll pay for this plane, flyboy!"
+  ]
+ },
+ "pirate.uncle-rust": {
+  "who": "UNCLE RUST",
+  "pri": 2,
+  "gap": 30,
+  "lines": [
+   "Come give your Uncle Rust a hug!",
+   "Back in my day, we robbed people properly!"
+  ]
+ },
+ "pirate.uncle-rust.down": {
+  "who": "UNCLE RUST",
+  "pri": 2,
+  "gap": 5,
+  "lines": [
+   "I'm too old for this!"
+  ]
+ }
+}

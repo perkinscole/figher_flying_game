@@ -51,8 +51,17 @@ The arcade's entry for it has the id `planes`:
 
 - `shared/`: what the server and the browser must agree on. `world.js` is the island, `flight.js` how planes fly, `weather.js` the storms, `parts.js` the parts, their numbers and their costs
 - `server/room.js`: one sky: hits, loot, raids, pirates. `store.js` keeps progress
-- `client/src/main.js`: the game on the screen. `plane.js` builds planes from their parts, `paint.js` paints them, `land.js` is ground, sea and trees, `places.js` airfields and the airship, `puffs.js` clouds, storms and smoke, `hud.js` the dials and the map, `shop.js` the workshop
+- `client/src/main.js`: the game on the screen. `plane.js` builds planes from their parts, `paint.js` paints them, `land.js` is ground, sea and trees, `places.js` airfields and the airship, `puffs.js` clouds, storms and smoke, `hud.js` the dials and the map, `shop.js` the workshop, `sound.js` the noises
 
 Each browser flies its own plane, so steering has no delay. The server checks that reports are possible, and decides hits and loot.
 
-Every model, picture and sound is made in code. Built with [three.js](https://threejs.org) (MIT) and [Barlow Condensed](https://github.com/jpt/barlow) (OFL).
+## Music and radio
+
+`client/src/music.js` plays the band: a theme for the title, a loop on the runway, and a march when you take off. `client/src/chatter.js` decides who says what on the radio, and `radio.js` lets one voice speak at a time: danger breaks in, news waits, small talk is dropped. Each can be turned off in the Menu, and every call is also written on the screen.
+
+- The music was written for this game in `tools/audio/music.py` and is played by the MuseScore General sound library (MIT; the Ubuntu package `musescore-general-soundfont-lossless`).
+- The words are in `client/src/audio/calls.json`. To change one, edit it there and run `tools/audio/radio.py`, naming the call. The voices are made by [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (Apache 2.0); nobody was recorded. A new pirate, wreck or camp needs its calls too, and `npm test` says which are missing.
+
+## Made with
+
+Every model and picture is made in code, and so are the engine, guns and thunder. Built with [three.js](https://threejs.org) (MIT) and [Barlow Condensed](https://github.com/jpt/barlow) (OFL).
