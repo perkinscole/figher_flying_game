@@ -235,7 +235,7 @@ let drawn; const warm = new Promise((ok) => { drawn = ok; }); if (document.hidde
 function enter() { const name = $('#name').value.trim() || 'Pilot'; store.set('name', name); $('#enter button').disabled = true; if (model) { drop(model); model = null; worn = ''; } // The first pictures can hold a slow phone up for many seconds, so the call waits until they are drawn.
   $('#status').textContent = 'Getting your plane ready…'; warm.then(() => { $('#status').textContent = 'Calling the tower…'; net = new Net(name, room, hear, (why, final) => { if (joined) note('RADIO', why, 'bad'); else $('#status').textContent = final ? why : 'Still calling the tower…'; }); }); }
 $('#enter').onsubmit = (e) => { e.preventDefault(); snd.wake(); enter(); }; // Phones keep quiet until a tap, and not all of them count the same part of it.
-for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => snd.wake(), { capture: true });
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => snd.wake(true), { capture: true });
 snd.wake(); music.play('title'); words();
 // Opened from the arcade, which has asked for the name already.
 if (ask.has('arcade') && ask.get('name')) enter();
