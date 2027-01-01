@@ -64,3 +64,4 @@ test('the workshop builds what was tried on, all at once or not at all', () => {
   say({ fresh: true }); a.me.stock = rich(); say({ fresh: true }); assert.equal(a.me.planes.length, 3); assert.deepEqual(a.me.stock.scrap, 110); a.me.stock = rich(); say({ fresh: true }); assert.equal(a.me.planes.length, 3, 'the hangar is full'); assert.deepEqual(a.me.stock, rich());
   const before = JSON.stringify(a.me); for (const m of [{ fit: null }, { fit: {} }, { fit: { ...want, tail: 'crank' } }, { fit: { ...want, tail: 'toString' } }, { paint: 'pirate' }]) say(m); assert.equal(JSON.stringify(a.me), before);
 });
+test('a belly landing costs hull, at home too, and only once', () => { const [r, p] = sky(1), full = p.hp; r.hear(p, { k: 'belly' }); r.hear(p, { k: 'belly' }); assert.equal(Math.round(p.hp), Math.round(full * 0.7)); });
