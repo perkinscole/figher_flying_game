@@ -9,7 +9,7 @@ export class Net {
     const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sky`);
     ws.onopen = () => this.say({ k: 'hello', name: this.name, room: this.room, token: id });
     ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.k === 'hi') { this.tries = 0; this.room = m.code; } if (m.k === 'full') this.over = true; this.hear(m); };
-    ws.onclose = (e) => { if (this.over) return; if (e.code === 4001) { this.over = true; return this.lost('You opened the game somewhere else.'); } this.lost('Signal lost. Calling again…'); setTimeout(() => this.dial(), Math.min(8000, 600 * 2 ** this.tries++)); };
+    ws.onclose = (e) => { if (this.over) return; if (e.code === 4001) { this.over = true; return this.lost('You opened the game somewhere else.', true); } this.lost('Signal lost. Calling again…'); setTimeout(() => this.dial(), Math.min(8000, 600 * 2 ** this.tries++)); };
   }
   say(m) { if (this.ws.readyState === 1 && this.ws.bufferedAmount < 60000) this.ws.send(JSON.stringify(m)); }
 }

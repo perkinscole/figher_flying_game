@@ -127,9 +127,9 @@ function course() {
   const full = S.hold.length >= Math.min(4, st.cargo), raided = performance.now() - raidAt < 25000; if (!S.next || !S.sites[S.next.id] || S.me.ground) S.next = wreck(); const w = S.next; // keep to one wreck until it's empty
   S.course = raided ? home : picked || (full ? home : w ? { ...pin(w), label: w.name.toUpperCase() } : home);
   const c = S.course, d = flat(p, [c.x, 0, c.z]), here = S.me.ground ? placeAt(...p) : null, at = S.me.ground && S.me.spd < 4; let a = 'NEXT', b;
-  if (here === S.home && S.hold.length) { a = 'HOME'; b = at ? 'Unloading your haul' : 'Stop to unload'; } else if (here === S.home && S.me.spd < 12) { a = 'AT HOME'; b = touch ? 'Hold BOOST to take off' : 'Hold Shift to take off'; } else if (S.me.ground && here === S.home) b = input.invert ? 'Pull down to leave the ground' : 'Push up to leave the ground';
-  else if (S.me.ground && job) { a = 'HOLD STILL'; b = 'The crew is loading crates'; } else if (at && here?.kind === 'wreck' && !S.sites[here.id]) b = 'Picked clean. Take off again'; else if (at && (here?.kind === 'base' || here?.kind === 'camp')) b = 'Roll over to the crates by the hangars'; else if (at) b = touch ? 'Hold BOOST to take off' : 'Hold Shift to take off';
-  else if (S.me.ground) b = 'Hold BRAKE to stop'; else if (raided) { a = 'RAID'; b = 'Get home and stop the thief'; } else if (d < 950) { a = 'LANDING'; b = `Hold BRAKE and come down at ${c.label === 'HOME' ? 'home' : c.name || c.label}`; } else if (c.label === 'HOME') { a = `HOLD ${S.hold.length}/${st.cargo}`; b = 'Get your loot home'; } else if (c.kind === 'wreck') { a = 'SCRAP RUN'; b = `Follow the gold marker to ${c.name}`; } else if (c.kind === 'camp') { a = 'RAID'; b = `Rob the pirates at ${c.name}`; } else if (c.kind === 'base') { a = 'RAID'; b = `Rob ${c.label} while they’re out`; } else { a = 'COURSE'; b = `Fly to ${c.name || c.label}`; }
+  if (here === S.home && S.hold.length) { a = 'HOME'; b = at ? 'Unloading your haul' : 'Stop to unload'; } else if (here === S.home && S.me.spd < 12) { a = 'AT HOME'; b = input.touch ? 'Hold BOOST to take off' : 'Hold Shift to take off'; } else if (S.me.ground && here === S.home) b = input.invert ? 'Pull down to leave the ground' : 'Push up to leave the ground';
+  else if (S.me.ground && job) { a = 'HOLD STILL'; b = 'The crew is loading crates'; } else if (at && here?.kind === 'wreck' && !S.sites[here.id]) b = 'Picked clean. Take off again'; else if (at && (here?.kind === 'base' || here?.kind === 'camp')) b = 'Roll over to the crates by the hangars'; else if (at) b = input.touch ? 'Hold BOOST to take off' : 'Hold Shift to take off';
+  else if (S.me.ground) b = input.touch ? 'Hold BRAKE to stop' : 'Hold B to stop'; else if (raided) { a = 'RAID'; b = 'Get home and stop the thief'; } else if (d < 950) { a = 'LANDING'; b = `Hold ${input.touch ? 'BRAKE' : 'B'} and come down at ${c.label === 'HOME' ? 'home' : c.name || c.label}`; } else if (c.label === 'HOME') { a = `HOLD ${S.hold.length}/${st.cargo}`; b = 'Get your loot home'; } else if (c.kind === 'wreck') { a = 'SCRAP RUN'; b = `Follow the gold marker to ${c.name}`; } else if (c.kind === 'camp') { a = 'RAID'; b = `Rob the pirates at ${c.name}`; } else if (c.kind === 'base') { a = 'RAID'; b = `Rob ${c.label} while they’re out`; } else { a = 'COURSE'; b = `Fly to ${c.name || c.label}`; }
   const g = $('#goal').children; if (g[0].textContent !== a) g[0].textContent = a; if (g[1].textContent !== b) g[1].textContent = b;
 }
 const pin = (s) => ({ kind: s.kind, id: s.id, name: s.name, x: s.x, y: s.y, z: s.z, r: s.r, label: (s.name || '').toUpperCase() });
@@ -145,7 +145,7 @@ function frame(t) {
   smoke.update(dt, w.wind); clouds.mesh.visible = plainSky; if (plainSky) clouds.update(cam, S.storms, T); land.update(cam.position, 3); places.update(cam.position); sea.position.set(cam.position.x, 0, cam.position.z);
   // Real shadows: tight round the plane in the air, wide enough for the trees on the ground. Below that, over from camera to ground.
   const over = cam.position.y - Math.max(0, ground(cam.position.x, cam.position.y, cam.position.z).h), lit = S.me ? V.set(...S.me.p) : cam.position, reach = over < 70 ? 90 : 34; light.follow(lit, reach); plants.update(cam.position, over, lit, reach);
-  draw3d();
+  draw3d(); if (tick === 4) drawn();
   // If the phone can't keep up, draw fewer pixels.
   // A steady 30 a second that two steps didn't change is a phone saving its battery, not a slow one. Leave it be.
   slowT += Math.min(real, 0.12); if (++frames === 50) { const ms = slowT * 20; frames = slowT = 0; slow = ms > 26 && !document.hidden && !idle.pose ? slow + 1 : 0; if (t > 6000 && slow > 1 && !(eased > 1 && ms > 32.3 && ms < 34.5)) { easier(); slow = 0; } }
@@ -178,7 +178,7 @@ function others(dt, T) {
   }
 }
 function guns(dt, t) {
-  const me = S.me, fw = forward(me); S.locked = null; S.lockAt = null; let best = Math.cos(touch ? 0.105 : 0.07);
+  const me = S.me, fw = forward(me); S.locked = null; S.lockAt = null; let best = Math.cos(input.touch ? 0.105 : 0.07);
   for (const q of S.others) { if (!q.lead || q.veiled) continue; const d = q.lead.map((v, i) => v - me.p[i]), l = Math.hypot(...d), c = (d[0] * fw[0] + d[1] * fw[1] + d[2] * fw[2]) / l; if (c > best) { best = c; S.locked = q.id; S.lockAt = q.lead; } }
   S.firing = input.fire && !me.ground && !S.dead && !S.jam && !shop.open; S.heat = clamp(S.heat + (S.firing ? st.heat : -0.42) * dt, 0, 1); if (S.heat >= 1) S.jam = true; if (S.jam && S.heat < 0.25) S.jam = false;
   cool -= dt; while (S.firing && cool <= 0) { cool += 1 / st.rate; shoot(dt, Object.assign(shooter, { p: me.p, q: me.q, v: me.v, model, big: st.big }), true); snd.gun(st.big); shake = Math.min(1, shake + (st.big ? 0.12 : 0.03)); } if (!S.firing && cool < 0) cool = 0;
@@ -231,7 +231,9 @@ pressed((c) => { if (!S.me) return; snd.wake(); if (c === 'KeyM') openMap(); if 
 
 /* ---- coming in ---- */
 document.body.classList.add('still'); if (ask.has('arcade')) { document.body.classList.add('arcade'); $('#invite').hidden = true; } $('#hold').hidden = true; const room = /^[A-Z]{4}$/.test((ask.get('room') || '').toUpperCase()) ? ask.get('room').toUpperCase() : ''; $('#name').value = (ask.get('name') || store.get('name') || '').slice(0, 14); if (room) $('#status').textContent = `Joining sky ${room}`;
-function enter() { const name = $('#name').value.trim() || 'Pilot'; store.set('name', name); $('#status').textContent = 'Calling the tower…'; $('#enter button').disabled = true; if (model) { drop(model); model = null; worn = ''; } net = new Net(name, room, hear, (why) => { if (joined) note('RADIO', why, 'bad'); else $('#status').textContent = why; }); }
+let drawn; const warm = new Promise((ok) => { drawn = ok; }); if (document.hidden) drawn(); setTimeout(() => drawn(), 20000); document.addEventListener('visibilitychange', () => { if (document.hidden) drawn(); });
+function enter() { const name = $('#name').value.trim() || 'Pilot'; store.set('name', name); $('#enter button').disabled = true; if (model) { drop(model); model = null; worn = ''; } // The first pictures can hold a slow phone up for many seconds, so the call waits until they are drawn.
+  $('#status').textContent = 'Getting your plane ready…'; warm.then(() => { $('#status').textContent = 'Calling the tower…'; net = new Net(name, room, hear, (why, final) => { if (joined) note('RADIO', why, 'bad'); else $('#status').textContent = final ? why : 'Still calling the tower…'; }); }); }
 $('#enter').onsubmit = (e) => { e.preventDefault(); snd.wake(); enter(); }; // Phones keep quiet until a tap, and not all of them count the same part of it.
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => snd.wake(true), { capture: true });
 snd.wake(); music.play('title'); words();
