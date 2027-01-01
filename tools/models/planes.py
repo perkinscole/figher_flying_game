@@ -22,9 +22,9 @@ def canopy(p, y, tough=False):
         for j in range(5): p.face('glass', [pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)][::-1], False)
     r = .034 if tough else .024
     for i in range(6): 
-        for j in range(5): p.tube([pt(i, j), pt(i, j + 1)], r if i not in (1, 3) else r * 1.35, None, 4, 'body')
+        for j in range(5): p.tube([pt(i, j), pt(i, j + 1)], r * 1.1 if i not in (1, 3) else r * 1.9, 'gun', 4)
     for j in range(6):
-        for i in range(5): p.tube([pt(i, j), pt(i + 1, j)], r, None, 4, 'body')
+        for i in range(5): p.tube([pt(i, j), pt(i + 1, j)], r * (1.5 if j in (0, 5) else 1), 'brass' if j in (0, 5) else 'gun', 4)
     # inside
     p.box(.74, .03, 2.1, (0, y + .0, -.1), tone='soot', bevel=0)
     p.box(.5, .5, .06, (0, y + .2, .5), (-.12, 0, 0), .03, 'iron'); p.box(.3, .2, .1, (0, y + .42, .47), tone='leather', bevel=.04)
@@ -147,7 +147,6 @@ def _(p):
         for i in range(6):
             z = -3.35 + i * .228; p.lathe('works', [(0, .035), (.05, .035), (.07, .02)], 6, m + Vector((s * .1, .02, z + 2.78)), (s * .8, .55, 0), 'brass')
             p.tube([m + Vector((s * .15, .05, z + 2.78)), m + Vector((s * .22, -.06, z + 2.8)), m + Vector((s * .1, -.2, z + 2.84))], .013, 'hose', 5)
-            x = at_z(r, z)[1]; p.tube([(s * (x - .1), .12, z), (s * (x + .06), .13, z + .02), (s * (x + .17), .12, z + .12), (s * (x + .22), .1, z + .27)], [.05, .058, .056, .05], 'burnt', 8); p.lathe('works', [(0, .04), (-.02, .0)], 8, (s * (x + .224), .1, z + .275), (s * .2, 0, 1), 'soot', caps=(False, False))
         p.box(.03, .2, 1.5, (s * .635, .12, -2.76), (0, s * .1, 0), .01, 'iron')
         plate(p, r, -2.75, .5 - s * .36, 1.1, .34, None, .02, 'body', False)
         p.rivets((s * .62, -.1, -3.5), (s * .74, -.1, -1.9), 14, (s, 0, 0))
@@ -320,6 +319,186 @@ def _(p):
     p.fine = True
     for i in range(20): a = i / 20 * math.tau; p.box(.24, .03, .05, (0, math.cos(a) * .48, math.sin(a) * .48), (a, 0, 0), .006, 'rubber')
     p.fine = False
+
+# ------------------------------------------------------------------ machinery: what turns an old fighter into a diesel one
+def more(name):
+    def go(fn): fn(next(p for p in parts if p.name == name)); return fn
+    return go
+def flange(p, c, aim, r, tone='brass'): p.lathe('works', [(-.035, r * 1.05), (-.03, r * 1.4), (.03, r * 1.4), (.035, r * 1.05)], 10, c, aim, tone, caps=(False, False))
+def pipe(p, pts, r, tone='copper', joints=(), n=8, mouth=False):
+    """A pipe with flanges at some of its points, and a flared burnt mouth if it lets out smoke."""
+    p.tube(pts, r, tone, n)
+    for i in joints: a, b = V(pts[max(0, i - 1)]), V(pts[min(len(pts) - 1, i + 1)]); flange(p, pts[i], b - a, r if not isinstance(r, list) else r[i])
+    if mouth: e, d = V(pts[-1]), (V(pts[-1]) - V(pts[-2])).normalized(); q = r if not isinstance(r, list) else r[-1]; p.lathe('works', [(-q * 1.2, q * 1.05), (-q, q * 1.3), (q * .5, q * 1.45), (q * .55, q * 1.2), (-q * .2, q * .9)], 12, e, d, 'chrome', caps=(False, False)); p.lathe('works', [(-.01, q * 1.1), (0, .002)], 10, e, d, 'soot', caps=(False, False))
+def porthole(p, rings, z, v, r=.12, lit=False):
+    c, n = skin(at_z(rings, z), v); p.lathe('works', [(-.02, r * 1.3), (.035, r * 1.3), (.045, r * 1.15), (.03, r)], 14, c, n, 'brass', caps=(False, False)); p.lathe('glow' if lit else 'works', [(.015, r * 1.02), (.022, .002)], 12, c, n, 'lit' if lit else 'window', caps=(False, False))
+    p.fine = True
+    for i in range(6): a = i / 6 * math.tau; u = V((0, 0, 1)); w = n.cross(u).normalized(); p.lathe('works', [(0, .016), (.02, .01)], 5, c + (u * math.cos(a) + w * math.sin(a)) * r * 1.2 + n * .04, n, 'steel')
+    p.fine = False
+def strakes(p, rings, z0, z1, vs, h=.045, tone='chrome', w=.018):
+    """Long raised lines along the body, each a little shorter than the one before."""
+    for i, v in enumerate(vs):
+        for side in (v, 1 - v):
+            e = z1 - i * (z1 - z0) * .16; pts = []
+            for k in range(6): c, n = skin(at_z(rings, z0 + (e - z0) * k / 5), side); pts.append(c + n * h * (.1 if k in (0, 5) else .7))
+            p.tube(pts, [w * .4, w, w, w, w, w * .4], tone, 5, smooth=1)
+def stack(p, x, y0, z, h, r, rake=.28, tone='burnt'):
+    """A funnel, as on a locomotive."""
+    d = V((math.copysign(.1, x), 1, rake)).normalized(); p.lathe('works', [(-.1, r * 1.5), (.02, r * 1.5), (.05, r * 1.1), (h * .28, r), (h * .29, r * 1.18), (h * .33, r * 1.18), (h * .34, r), (h * .8, r), (h * .86, r * 1.35), (h * .98, r * 1.5), (h, r * 1.42), (h * .97, r * 1.1), (h * .85, r * .9)], 16, (x, y0, z), d, tone, caps=(False, False))
+    p.lathe('works', [(h * .84, r * 1.38), (h * .88, r * 1.5), (h * .92, r * 1.52), (h * .93, r * 1.44)], 16, (x, y0, z), d, 'brass', caps=(False, False)); p.lathe('glow', [(h * .88, r), (h * .881, .002)], 12, (x, y0, z), d, 'ember', caps=(False, False))
+def bottle(p, c, l, r, tone='orange'):  # a pressure tank, strapped on
+    c = V(c); p.lathe('works', [(-l / 2, .03), (-l / 2 + r * .25, r * .65), (-l / 2 + r * .8, r), (l / 2 - r * .8, r), (l / 2 - r * .25, r * .65), (l / 2, .03)], 14, c, tone=tone); p.lathe('works', [(0, .05), (.06, .05), (.07, .08), (.1, .08), (.11, .02)], 8, c - V((0, 0, l / 2)), (0, 0, -1), 'brass')
+    for q in (-.27, .27): p.lathe('works', [(-.04, r * 1.01), (-.035, r * 1.07), (.035, r * 1.07), (.04, r * 1.01)], 14, c + V((0, 0, l * q)), tone='steel', caps=(False, False))
+def cog(p, c, r, aim=(0, 0, 1), teeth=18, tone='brass', w=.07):
+    p.lathe('works', [(-w / 2, r * .3), (-w / 2, r * .9), (w / 2, r * .9), (w / 2, r * .3)], 20, c, aim, tone); m = V((0, 0, 1)).rotation_difference(V(aim)); p.fine = True
+    for i in range(teeth): a = i / teeth * math.tau; p.box(r * .16, r * .2, w * .9, V(c) + m @ V((math.sin(a) * r * .97, math.cos(a) * r * .97, 0)), (m @ V((0, 0, 1)) and (0, 0, -a)), 0, tone)
+    p.fine = False
+def louvres(p, c, n, l, h, k, tone='iron'):
+    """Slanted slats in a frame, on a side that looks left or right."""
+    s = math.copysign(1, n); p.box(.03, h, l, c, tone='soot', bevel=0)
+    for i in range(k): p.box(.06, h * .92, l / k * .55, (c[0] + s * .02, c[1], c[2] - l / 2 + l * (i + .5) / k), (0, s * .6, 0), 0, tone)
+    for q in S2: p.box(.06, .035, l + .05, (c[0], c[1] + q * h / 2, c[2]), tone='steel', bevel=0); p.box(.06, h, .035, (c[0], c[1], c[2] + q * l / 2), tone='steel', bevel=0)
+V = Vector
+
+def plumbing(p, r, off=.07):
+    for side, tone in ((.19, 'copper'), (.225, 'iron')):
+        for v in (side, 1 - side):
+            pts = []
+            for z in (-1.6, -1.5, -.9, -.2, .5, 1.2, 1.7, 1.8): c, n = skin(at_z(r, z), v); pts.append(c + n * (off if -1.6 < z < 1.8 else -.05))
+            pipe(p, pts, .034 if tone == 'copper' else .026, tone, (2, 4, 6), 6)
+    porthole(p, r, 1.28, .345); porthole(p, r, 1.28, .655); porthole(p, r, 1.62, .345, lit=True); porthole(p, r, 1.62, .655, lit=True)
+def ventilator(p, x, y, z): p.lathe('works', [(0, .07), (.18, .065), (.2, .13), (.25, .14), (.32, .09), (.35, .0)], 10, (x, y, z), (0, 1, 0), 'brass')
+@more('hull.courier')
+def _(p):
+    plumbing(p, R['courier']); strakes(p, R['courier'], -1.55, .9, (.375, .345, .315)); y = ROOF['courier']
+    for x in S2: ventilator(p, x * .2, y + .24, 1.55)
+@more('hull.mule')
+def _(p):
+    r, y = R['mule'], ROOF['mule']; plumbing(p, r)
+    for s in S2: bottle(p, (s * 1.12, -.34, .05), 1.9, .2, 'orange' if s < 0 else 'green'); ventilator(p, s * .22, y + .22, 1.55); pipe(p, [(s * 1.12, -.34, 1.05), (s * 1.12, -.1, 1.25), (s * .95, .1, 1.3)], .03, 'copper', (1,), 6)
+    p.lathe('works', [(0, .2), (.05, .22), (.12, .2), (.14, .1)], 12, (0, -1.62, -.9), (0, -1, 0), 'iron')
+@more('hull.anvil')
+def _(p):
+    r, y = R['anvil'], ROOF['anvil']; plumbing(p, r, .11); strakes(p, r, -1.5, .6, (.41, .38), .07, 'gun', .03)
+    p.box(.95, .06, .62, (0, y + .14, -1.42), (-.55, 0, 0), .02, 'gun')  # a plate before the windscreen
+    for s in S2: p.rivets((s * .42, y + .06, -1.66), (s * .42, y + .32, -1.2), 5, (0, 1, -.4), .024); p.box(.05, .34, 1.5, (s * .53, y + .1, -.05), (0, 0, s * .12), .015, 'iron'); p.rivets((s * .565, y + .2, -.75), (s * .565, y + .2, .65), 9, (s, 0, 0), .018)
+    c = V((0, y + .42, 1.55)); cog(p, c, .34, (0, 1, 0), 22, 'iron', .08); p.lathe('works', [(0, .32), (.1, .32), (.2, .28), (.3, .17), (.34, .0)], 14, c, (0, 1, 0), 'gun')  # a turret that looks back
+    for s in S2: barrel(p, s * .1, c.y + .14, 1.72, .03, -.95, rings=5, brake=False, n=8)
+
+@more('engine.pigeon')
+def _(p):
+    cog(p, (0, 0, -3.0), .33); cog(p, (.33, .3, -2.98), .15, teeth=10, tone='steel')
+    for s in S2:
+        pipe(p, [(s * .5, .5, -2.34), (s * .72, .76, -2.3), (s * .8, .98, -2.0), (s * .82, 1.06, -1.5), (s * .84, 1.14, -1.1)], [.09, .1, .105, .11, .115], 'burnt', (1, 3), 10, True); p.fine = True
+        for i in range(5): p.box(.02, .05, .07, (s * .93, 1.02 + i * .016, -1.9 + i * .13), (0, 0, 0), 0, 'soot')
+        p.fine = False; bottle(p, (s * .52, -.84, -2.05), .8, .13, 'brass')
+    for i in range(18):  # a skirt of iron petals behind the ring
+        a = (i + .5) / 18 * math.tau; d = V((math.sin(a), math.cos(a), 0)); p.box(.26, .025, .34, d * .985 + V((0, 0, -2.4)), (0, 0, -a), .008, 'iron'); p.rivets(d * 1.0 + V((0, 0, -2.52)), d * 1.0 + V((0, 0, -2.44)), 1, d, .022, 'brass')
+@more('engine.kestrel')
+def _(p):
+    for s in S2:
+        for k, (y, e) in enumerate(((.16, -.95), (.02, -1.1), (-.12, -1.25))):  # three long pipes a side, two cylinders each
+            x = .78; pipe(p, [(s * .5, .2, -3.3 + k * .42), (s * .7, y + .04, -3.2 + k * .42), (s * (x + .06), y, -2.95 + k * .42), (s * (x + .16), y, -1.9), (s * (x + .26), y + .03, e)], [.06, .072, .076, .078, .08], 'burnt', (2, 3), 9, True)
+        for z in (-2.05, -1.55): p.box(.05, .5, .06, (s * (.93 if z < -1.8 else .99), .02, z), tone='steel')
+        for i in range(6): p.lathe('works', [(0, .05), (.16, .05), (.24, .075), (.28, .1), (.27, .085), (.18, .035)], 9, (s * .12, .74 + i * .012, -3.3 + i * .2), (s * .2, 1, -.12), 'chrome', caps=(False, False)); p.fine = True; p.ball('works', .03, (s * .17, .76, -3.2 + i * .2), 'brass', 6); p.fine = False
+        for i in range(3): p.box(.03, .05, 1.0 - i * .22, (s * (.575 + i * .006), .3 - i * .0 + .0 - i * .09 - .42, -3.28 + i * .02), (0, s * .1, 0), .01, 'chrome')
+    p.box(.42, .3, .34, (0, .83, -1.98), tone='iron', bevel=.05); cog(p, (0, .88, -2.18), .13, teeth=12)
+    p.hull('works', [(-4.08, .03, .62, .02, 2), (-4.0, .06, .7, .03, 2.4), (-3.7, .07, .74, .03, 2.4), (-3.3, .02, .7, .03, 2)], 10, 1, 'chrome')  # a prow down the grille
+@more('engine.furnace')
+def _(p):
+    for s in S2:
+        stack(p, s * .55, .72, -1.95, 1.05, .15); louvres(p, (s * .89, -.28, -1.93), s, .3, .4, 4)
+        for i in range(4): p.box(.05, .035, .24, (s * .9, .02 + i * .07, -1.93), tone='iron', bevel=0); p.box(.02, .035, .22, (s * .885, .055 + i * .07, -1.93), tone='ember', bin='glow', bevel=0)  # the firebox
+        pipe(p, [(s * .3, .98, -3.2), (s * .36, 1.16, -2.9), (s * .4, 1.14, -2.3), (s * .45, .98, -2.0)], .06, 'brass', (1, 2)); bottle(p, (s * .34, -1.08, -2.55), 1.0, .14, 'red')
+    cog(p, (0, 0, -3.56), .42, teeth=24); ring = [V((math.sin(a) * .9, math.cos(a) * .9, -3.5)) for a in (i / 28 * math.tau for i in range(29))]; p.tube(ring, .035, 'brass', 6, caps=False, smooth=1)
+    for i in range(14): a = i / 14 * math.tau; d = V((math.sin(a), math.cos(a), 0)); p.box(.1, .05, .16, d * 1.02 + V((0, 0, -3.25)), (0, 0, -a), .01, 'gun')
+
+def battens(p, st, x0, x1, n, side, f0=.12, f1=.66, tone=None):
+    """Ribs pressed into the wing skin."""
+    for i in range(n): x = x0 + (x1 - x0) * i / (n - 1); c = along(st, x); p.tube([(side * x, c[1] + top(c, f) + (.004 if 0 < k < 4 else -.012), c[2] + f * c[3]) for k, f in enumerate(f0 + (f1 - f0) * q / 4 for q in range(5))], .021, tone, 4, 'wing' if tone is None else 'works', smooth=1)
+def edge(p, st, x0, x1, side, tone='iron'):
+    """A steel guard bolted over the front edge."""
+    rows = []
+    for i in range(5):
+        c = along(st, x0 + (x1 - x0) * i / 4); rows.append([V((side * c[0], c[1] + (top(c, max(f, .0001)) + .014 if d > 0 else -top(c, max(f, .0001)) * .65 - .014), c[2] + f * c[3] - (.02 if f < .01 else 0))) for f, d in ((.13, 1), (.07, 1), (.025, 1), (0, 1), (.025, -1), (.08, -1))])
+    p.grid('works', rows, tone, closed=False, flip=side > 0)
+    for i in range(1, 12): c = along(st, x0 + (x1 - x0) * i / 12); p.rivets(*[(side * c[0], c[1] + top(c, .1) + .014, c[2] + .1 * c[3])] * 2, 1, (0, 1, 0), .018, 'steel')
+def turbine(p, x, y, z0, z1, r):  # a blower: fan in front, fire behind
+    c = V((x, y, z0)); p.lathe('works', [(0, r * .92), (-.06, r), (-.03, r * 1.12), (.1, r * 1.16), (.16, r * 1.08)], 16, c, tone='chrome', caps=(False, False)); p.lathe('works', [(.05, r * .95), (.06, .002)], 14, c, tone='soot', caps=(False, False)); p.lathe('works', [(-.14, .002), (-.06, r * .2), (.05, r * .3)], 10, c, tone='brass')
+    for i in range(9): a = i / 9 * math.tau; d = V((math.sin(a), math.cos(a), 0)); p.box(r * .2, r * .62, .025, c + d * r * .6, (.0, .5, -a), 0, 'steel')
+    e = V((x, y, z1)); p.lathe('works', [(-.2, r * .8), (0, r * .74), (.1, r * .6), (.06, r * .5)], 14, e, tone='burnt', caps=(False, False)); p.lathe('glow', [(.02, r * .55), (.021, .002)][::-1], 10, e, tone='ember', caps=(False, False)); p.lathe('works', [(.0, r * .28), (.2, .01)], 8, e, tone='burnt', caps=(False, False))
+def truss_root(p, st, s):  # bare girders where the wing meets the body
+    for a, b in ((1.28, .62), (1.62, .4)): c = along(st, a); p.tube([(s * .66, .5 * b + .1, c[2] + .55), (s * a, c[1] + top(c, .3) + .02, c[2] + .3 * c[3])], .034, 'gun', 6)
+@more('wings.plank')
+def _(p):
+    st = WINGS['plank']
+    for s in S2:
+        battens(p, st, 1.85, 3.7, 5, s); battens(p, st, 4.35, 5.5, 4, s); edge(p, st, 1.0, 5.85, s); truss_root(p, st, s); c = along(st, 2.9); p.hull('works', [(c[2] + .35, .36, .1, c[1] - .2, 3), (c[2] + .6, .4, .15, c[1] - .2, 3), (c[2] + 1.5, .36, .06, c[1] - .12, 3)], 14, 1, 'iron', x=s * 2.9, caps=(True, True)); [p.box(.04, .2, .06, (s * (2.9 + i * .11), c[1] - .2, c[2] + .33), tone='brass', bevel=0) for i in range(-3, 4)]
+@more('wings.crank')
+def _(p):
+    st = WINGS['crank']
+    for s in S2: battens(p, st, 3.25, 4.6, 4, s); battens(p, st, 5.2, 6.0, 3, s); edge(p, st, 2.5, 6.25, s); c = along(st, 2.15); turbine(p, s * 1.98, c[1] + .02, c[2] - .2, c[2] + 2.75, .3); truss_root(p, st, s)
+@more('wings.decker')
+def _(p):
+    st = WINGS['decker']; up = [((0 if i == 0 else x * 1.06), y + 1.98, z - .45, c, t) for i, (x, y, z, c, t) in enumerate(st)]
+    for s in S2: battens(p, st, 2.0, 5.1, 7, s); battens(p, up, .6, 5.5, 11, s); edge(p, st, .9, 5.4, s); edge(p, up, .3, 5.7, s, 'brass'); [p.lathe('works', [(-.12, .05), (-.08, .1), (.08, .1), (.12, .05)], 8, (s * 3.76, y, -1.05), (0, 1, 0), 'brass') for y in (.1, .95)]
+    for z in (-1.2, -.6): p.lathe('works', [(-.05, .27), (.05, .27)], 14, (0, 1.62, z), tone='iron', scale=(1, .56))
+@more('wings.scythe')
+def _(p):
+    st = WINGS['scythe']
+    for s in S2: battens(p, st, 2.0, 3.3, 4, s, .14); battens(p, st, 3.9, 5.5, 5, s, .14); edge(p, st, 1.3, 6.0, s, 'steel'); turbine(p, s * 1.08, -.16, -1.86, .95, .2); truss_root(p, st, s)
+
+def fin_bars(p, x, y, z, c, tall, lean, out=S2, n=4):  # stepped bars, like the front of a picture house
+    for s in out:
+        for i in range(2): h = tall * (.07 + i * .09); l = c * (.62 - i * .1); z0 = z + lean * c * h / tall * .9 + c * .12; p.box(.03, .035, l, (x + s * (.085 - i * .012) * c / 1.6, y + h, z0 + l / 2), tone='chrome', bevel=.01)
+def stinger(p, z, y):  # a gunner's cage at the very end
+    p.ball('works', .17, (0, y, z), 'gun', 12); cog(p, (0, y, z - .1), .2, teeth=14, tone='brass', w=.05)
+    for s in S2: barrel(p, s * .06, y, z + .1, .026, -.62, rings=4, brake=False, n=8)
+@more('tail.rudder')
+def _(p): strakes(p, REAR, 2.0, 4.5, (.36, .33, .30)); fin_bars(p, 0, .3, 3.75, 1.75, 1.85, .5); stinger(p, 5.34, .33); p.box(.2, .12, .9, (0, .75, 3.0), (-.0, 0, 0), .04, 'iron'); [p.box(.21, .13, .04, (0, .78, 2.7 + i * .15), tone='brass', bevel=0) for i in range(5)]
+@more('tail.vee')
+def _(p):
+    strakes(p, REAR, 2.0, 4.4, (.33, .30)); stinger(p, 5.34, .33); louvres(p, (-.4, .1, 2.75), -1, .5, .3, 5); louvres(p, (.4, .1, 2.75), 1, .5, .3, 5)
+    for s in S2: pipe(p, [(s * .3, .62, 2.3), (s * .34, .78, 2.8), (s * .24, .82, 3.5)], .05, 'burnt', (1,), 7, True)
+@more('tail.fork')
+def _(p):
+    for s in S2: fin_bars(p, s * 1.72, .05, 3.85, 1.5, 1.75, .5); p.tube([(s * 1.72, .4, 2.2), (s * .9, .5, 2.05), (s * .4, .4, 1.9)], .05, 'gun', 6); turbine(p, s * 1.72, -.1, -1.44, -.6, .17)
+    for i in range(7): x = -1.2 + i * .4; p.tube([(x, 1.73, 4.72), (x + .2 * (1 if i % 2 else -1), 1.5, 4.72)], .018, 'iron', 4)
+    p.tube([(-1.45, 1.5, 4.72), (1.45, 1.5, 4.72)], .03, 'iron', 5); ring = [V((math.cos(a) * .2, 1.98 + math.sin(a) * .2, 4.75)) for a in (i / 14 * math.tau for i in range(15))]; p.tube(ring, .018, 'brass', 5, caps=False, smooth=1); p.tube([(0, 1.7, 4.75), (0, 1.8, 4.75)], .03, 'brass', 6)
+@more('guns.twin30')
+def _(p):
+    for s in S2: p.lathe('works', [(0, .17), (.02, .2), (.09, .2), (.11, .16), (.13, .05), (.17, .05)], 16, (s * .3, 1.03, -1.95), (0, 1, 0), 'brass')
+@more('guns.quad50')
+def _(p):
+    p.lathe('works', [(-.16, .2), (-.14, .25), (.14, .25), (.16, .2)], 16, (0, -.72, .1), (1, 0, 0), 'brass'); p.box(.46, .5, .05, (0, -.42, -.66), tone='iron', bevel=.02); [p.rivets((s * .2, -.62, -.69), (s * .2, -.22, -.69), 4, (0, 0, -1), .018, 'brass') for s in S2]
+@more('guns.cannon')
+def _(p):
+    p.box(.62, .56, .06, (0, -.44, -.08), (.15, 0, 0), .03, 'iron'); cog(p, (.2, -.3, .1), .13, (1, 0, 0), 12); [p.lathe('works', [(-z, .12), (-z - .03, .145), (-z - .07, .145), (-z - .1, .12)], 12, (0, -.46, 0), tone='brass', caps=(False, False)) for z in (.7, .95, 1.2)]
+@more('gear.leg')
+def _(p): p.lathe('works', [(-.02, .1), (.02, .115), (.16, .1), (.22, .04)], 12, (.07, -.24, -.3), tone='brass'); p.lathe('glow', [(-.025, .002), (-.02, .085)], 10, (.07, -.24, -.3), tone='lamp', caps=(False, False)); p.tube([(-.1, -.1, .2), (-.14, -.5, .24), (-.1, -.85, .1)], .02, 'copper', 5)
+
+@part('gear.brake')
+def _(p):  # an air brake: hinged at 0,0,0, flat along +z when shut
+    for i in range(5): p.box(.84, .035, .07, (0, .02, .06 + i * .115), tone='iron', bevel=.008)
+    for x in (-.4, -.13, .13, .4): p.box(.05, .05, .58, (x, .015, .29), tone='gun', bevel=.01); p.rivets((x, .04, .05), (x, .04, .53), 4, (0, 1, 0), .016, 'steel')
+    p.lathe('works', [(-.44, .035), (.44, .035)], 8, (0, 0, 0), (1, 0, 0), 'brass')
+    for s in S2: p.tube([(s * .26, -.02, .3), (s * .26, -.16, .02)], .025, 'steel', 6)
+
+@part('trim.pirate')  # what pirates weld on, whatever the plane was
+def _(p):
+    r = [(-1.75, .78, .86, 0, 2.3), (0, .9, .98, 0, 2.6), (1.9, .58, .74, .1, 2.3)]
+    for i, (z, v, l, h, t) in enumerate(((-.9, .28, .9, .5, 'rusty'), (.35, .31, .7, .6, 'iron'), (1.25, .24, .8, .42, 'orange'), (-1.1, .73, .7, .56, 'iron'), (.1, .69, .9, .46, 'rusty'), (1.3, .76, .6, .5, 'slate'), (-.3, .2, .6, .3, 'slate'))): plate(p, r, z, v, l, h, t, .05)
+    for i in range(6): z = 2.1 + i * .3; p.lathe('works', [(0, .07 - i * .006), (.1, .06 - i * .005), (.42 - i * .04, .0)], 6, (0, .86 - i * .05, z), (0, 1, .5), 'steel')
+    for s in S2:
+        p.lathe('works', [(0, .13), (.12, .11), (.35, .1), (1.0, .0)], 8, (s * .84, -.25, -1.72), (s * .28, .05, -1), 'rusty'); flange(p, (s * .87, -.24, -1.82), (s * .28, .05, -1), .12, 'iron')  # tusks
+        p.fine = True
+        for i in range(12): z = -1.4 + i * .24; c = V((s * (1.0 + .02 * math.sin(i)), -.28 - math.sin(i / 11 * math.pi) * .3, z)); p.box(.05 if i % 2 else .11, .11 if i % 2 else .05, .2, c, (0, 0, 0), .015, 'rusty')
+        p.fine = False
+    p.tube([(0, 1.2, 1.9), (0, 2.5, 2.15)], .03, 'wood', 6); g = [[V((.05 * math.sin(i * 1.3 + j), 2.42 - j * .22 - .03 * i, 2.15 + i * .28)) for j in range(4)] for i in range(5)]; p.grid('works', g, 'soot', closed=False); p.grid('works', g, 'soot', closed=False, flip=True)
+@part('trim.blade')  # a saw on the wing
+def _(p):
+    p.box(.5, .05, .5, (0, .0, .2), tone='rusty', bevel=.01); p.rivets((-.18, .03, .1), (.18, .03, .1), 3, (0, 1, 0), .025)
+    for i in range(4): x = -.36 + i * .24; p.face('works', [V((x - .12, .012, 0)), V((x, .012, -.34)), V((x + .12, .012, 0))], False, 'steel'); p.face('works', [V((x - .12, -.012, 0)), V((x, -.012, -.34)), V((x + .12, -.012, 0))][::-1], False, 'steel')
 
 if __name__ == '__main__':
     out = sys.argv[sys.argv.index('--') + 1]; only = sys.argv[sys.argv.index('--') + 2:] if '--' in sys.argv else []

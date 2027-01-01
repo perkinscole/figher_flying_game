@@ -69,10 +69,10 @@ The planes, buildings and the airship are modelled in Blender by a script, so th
 
 ```sh
 pip install bpy             # Blender as a Python package, needs Python 3.13
-tools/models/build.sh       # writes planes.glb, mounts.json and scenery.glb to client/src, in about 20 seconds
+tools/models/build.sh       # writes planes.glb, mounts.json and scenery.glb to client/src, in about a minute and a half
 ```
 
-`tools/models/planes.py` has the plane parts, `scenery.py` the airship, airfields, camps, towns and wrecks, and `kit.py` the shapes they are made of. Every engine and tail meets every body on the same two rings, so anything fits anything. Each part has a full model for close by and a light one for far away. The camouflage, numbers and wear are painted in the browser, so every plane can have its own.
+`tools/models/planes.py` has the plane parts, `scenery.py` the airship, airfields, camps, towns and wrecks, and `kit.py` the shapes they are made of. In both, the sections marked `@more` bolt the dieselpunk machinery (smokestacks, pipes, gears, boilers) onto the plain models above them. `trim.pirate` and `trim.blade` go on pirate planes only. Every engine and tail meets every body on the same two rings, so anything fits anything. Each part has a full model for close by and a light one for far away. The camouflage, numbers and wear are painted in the browser, so every plane can have its own.
 
 `client/src/models.js` loads the models and melts them together, so a whole airfield is a handful of draws.
 

@@ -12,10 +12,10 @@ def lin(h):
 # colour, metalness, roughness
 TONE = {k: (lin(c), m, r) for k, (c, m, r) in {
     'steel': ('#85827a', .92, .36), 'iron': ('#56544e', .85, .45), 'gun': ('#3b3c3e', .85, .36), 'dark': ('#1d1c1b', .3, .7), 'soot': ('#0d0c0c', 0, .95),
-    'brass': ('#b58a3e', .92, .3), 'copper': ('#7d4629', .9, .4), 'burnt': ('#54392c', .75, .55), 'red': ('#9c2f22', .25, .45), 'yellow': ('#d99a1c', .15, .4),
+    'brass': ('#8f6a38', .95, .32), 'copper': ('#7d4629', .9, .4), 'burnt': ('#54392c', .75, .55), 'red': ('#9c2f22', .25, .45), 'yellow': ('#d99a1c', .15, .4),
     'rubber': ('#191817', 0, .88), 'leather': ('#5d3a22', 0, .75), 'primer': ('#59603f', .2, .6), 'cream': ('#e6d8b4', 0, .6), 'skinf': ('#b98a68', 0, .7), 'hose': ('#4a2018', .1, .6), 'wood': ('#7a5532', 0, .7),
     'stone': ('#b8a88a', 0, .85), 'bag': ('#9a8560', 0, .95), 'canvas': ('#5a5a40', 0, .95), 'rusty': ('#6e4028', .35, .8), 'slate': ('#4a5054', .3, .6), 'window': ('#1c2a30', .6, .15), 'lit': ('#ffce7a', 0, .4), 'orange': ('#c4552a', .1, .6), 'white': ('#d8d2c2', 0, .6), 'green': ('#4f6048', .2, .6), 'blue': ('#4a6578', .2, .6), 'hull': ('#8d8676', .55, .5), 'hulld': ('#5b5a54', .6, .5),
-    'red_light': ('#ff4a28', 0, .3), 'green_light': ('#6dffa8', 0, .3), 'lamp': ('#ffe9b8', 0, .2)}.items()}
+    'ember': ('#ff7a26', 0, .5), 'chrome': ('#7d7a72', .97, .2), 'red_light': ('#ff4a28', 0, .3), 'green_light': ('#6dffa8', 0, .3), 'lamp': ('#ffe9b8', 0, .2)}.items()}
 
 class Part:
     def __init__(s, name): s.name = name; s.faces = []; s.ghosts = []; s.fine = False; s.full = 6.4; s.ghosting = False  # a face: (bin, points, smooth, tone, uvs, fine)

@@ -228,7 +228,8 @@ W, L = 34, 165
 @part('ship.hull', 24)
 def _(p):  # the right one of the two gas hulls. Its middle is 0,0,0
     zs = [-235, -233, -228, -218, -204] + [z + d for z in range(-190, 191, 19) for d in (-3.5, 3.5)] + [204, 218, 228, 233, 235]
-    p.lathe('hull', [(z, HR(z)) for z in zs], 40, (0, 0, 0), (0, 0, 1), None, caps=(False, False), uv=lambda i, j: (zs[i] / 24, j / 40 * 10))
+    cut = lambda lo, hi, tone: (lambda q: p.lathe('hull', [(z, HR(z)) for z in q], 40, (0, 0, 0), (0, 0, 1), tone, caps=(False, False), uv=lambda i, j: (q[i] / 24, j / 40 * 10)))([z for z in zs if lo <= z <= hi])
+    for lo, hi, tone in ((-235, -174.5, 'slate'), (-174.5, -110.5, None), (-110.5, -79.5, 'red'), (-79.5, 117.5, None), (117.5, 148.5, 'red'), (148.5, 174.5, None), (174.5, 235, 'slate')): cut(*[min(zs, key=lambda z: abs(z - q)) for q in (lo, hi)], tone)  # each colour meets the next under a ring
     for z in range(-190, 191, 19): r = HR(z); big = z % 38 == 0; p.lathe('works', [(z - .7, r - .2), (z - .5, r + (1.1 if big else .55)), (z + .5, r + (1.1 if big else .55)), (z + .7, r - .2)], 40, tone='hulld' if big else 'hull', caps=(False, False))
     for s, t in ((-1, 'hulld'), (1, 'hulld')): q = [(s * a, HR(a) + .5) for a in (235.5, 233, 228, 222)]; q = q if s < 0 else q[::-1]; p.lathe('works', q if s < 0 else q, 32, tone=t, caps=(False, False))
     p.lathe('works', [(-246, .4), (-240, 1.2), (-236, 3), (-232, 11)], 14, tone='iron'); p.lathe('glow', [(236, .1), (236.5, 1)], 8, tone='lamp')
@@ -300,6 +301,131 @@ def _(p):  # everything between the hulls but the painted deck itself. The deck 
     c = V((38, 0, -28)); p.lathe('works', [(0, 2), (3, 1.6), (3.2, 2.1), (4.6, 2.1)], 12, c, (0, 1, 0), 'yellow'); truss(p, c + V((0, 5.5, 0)), c + V((-6, 17, -17)), 1.4, 7, .2, 'yellow'); p.box(3, 2.6, 3, c + V((1, 5.6, 2)), tone='yellow', bevel=.2); bar(p, c + V((-6, 17, -17)), c + V((-6, 7, -17)), .07, 'dark')
     for i in range(7): crate(p, (30.5 + i % 2 * 2.5, 1.1 + (2.3 if i > 4 else 0), 62 + i % 5 // 2 * 2.6), 2.2, i * .1, ['wood', 'green', 'orange'][i % 3])
     for i in range(6): drum(p, (-31 + i % 2 * 1.5, 0, 58 + i // 2 * 1.6), ['rusty', 'blue'][i % 2])
+
+# ------------------------------------------------------------------ the machinery: iron, steam and fire on top of everything above
+def more(name):
+    def go(fn): p = next(q for q in parts if q.name == name); random.seed(name + '+'); fn(p); return fn
+    return go
+def flange(p, c, aim, r, tone='brass'): p.lathe('works', [(-r * .3, r), (-r * .3, r * 1.4), (r * .3, r * 1.4), (r * .3, r)], 10, c, aim, tone, caps=(False, False))
+def pipe(p, pts, r, tone='copper', joints=(), n=7):
+    p.tube(pts, r, tone, n)
+    for i in joints: a, b = V(pts[max(0, i - 1)]), V(pts[min(len(pts) - 1, i + 1)]); flange(p, pts[i], b - a, r)
+def funnel(p, at, h, r, tone='burnt', rake=0, band='red', n=16, base=True):
+    """A smokestack with a flared crown, and fire down inside it."""
+    d = V((0, 1, rake)).normalized(); prof = ([(0, r * 1.5), (h * .06, r * 1.5), (h * .1, r * 1.05)] if base else [(0, r)]) + [(h * .45, r), (h * .46, r * 1.12), (h * .5, r * 1.12), (h * .51, r), (h * .84, r * .96), (h * .9, r * 1.3), (h * .98, r * 1.42), (h, r * 1.34), (h * .96, r * 1.05), (h * .8, r * .85)]
+    p.lathe('works', prof, n, at, d, tone, caps=(False, False)); p.lathe('works', [(h * .62, r * 1.03), (h * .74, r * 1.02)], n, at, d, band, caps=(False, False)); p.lathe('works', [(h * .9, r * 1.33), (h * .93, r * 1.45), (h * .965, r * 1.45)], n, at, d, 'brass', caps=(False, False)); p.lathe('glow', [(h * .9, r * .98), (h * .901, .002)], 12, at, d, 'ember', caps=(False, False))
+def cog(p, c, r, aim, teeth=16, w=.5, tone='brass', hub='iron'):
+    """A gear wheel with spokes, facing along aim."""
+    c, m = V(c), V((0, 0, 1)).rotation_difference(V(aim)); at = lambda a, q, z=0: c + m @ V((math.sin(a) * q, math.cos(a) * q, z)); p.lathe('works', [(-w / 2, r * .7), (-w / 2, r * .9), (w / 2, r * .9), (w / 2, r * .7), (-w / 2, r * .7)], 24, c, aim, tone, caps=(False, False)); p.lathe('works', [(-w * .6, r * .22), (w * .6, r * .22), (w * .9, r * .1)], 10, c, aim, hub)
+    for i in range(6): a = i / 6 * math.tau; p.tube([at(a, r * .18), at(a, r * .74)], r * .06, tone, 4)
+    for i in range(teeth):
+        a = i / teeth * math.tau; h = math.pi / teeth * .5; lo, hi = [at(a + k * h, r * .88, z * w / 2) for k, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [at(a + k * h * .65, r * 1.08, z * w / 2) for k, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; p.grid('works', [lo, hi], tone, smooth=False, caps=(False, True), flip=False)
+def hazard(p, a, b, h, out, n, t=.12):
+    """A striped warning board from a to b, h tall."""
+    a, b, o = V(a), V(b), V(out); u = o.cross(b - a).normalized() * h; e = (b - a) / n; k = e * .5; o = o * t
+    p.face('works', [a + o, b + o, b + u + o, a + u + o], False, 'yellow')
+    for i in range(n): q = a + e * i + o * 1.25; p.face('works', [q, q + k, q + k * (2 if i < n - 1 else 1) + u, q + k * (1 if i < n - 1 else 0) + u], False, 'dark')
+def boiler(p, c, l, r, aim, tone='rusty', fire=True):
+    """A riveted pressure drum with iron bands, a fire door at its front end and a dial."""
+    c, d = V(c), V(aim).normalized(); p.lathe('works', [(-l / 2 - r * .35, r * .3), (-l / 2 - r * .2, r * .75), (-l / 2, r), (l / 2, r), (l / 2 + .05, r * 1.06), (l / 2 + r * .12, r * 1.06), (l / 2 + r * .14, r * .9)], 18, c, d, tone)
+    for i in range(4): q = (i / 3 - .5) * l * .86; p.lathe('works', [(q - r * .06, r), (q - r * .05, r * 1.06), (q + r * .05, r * 1.06), (q + r * .06, r)], 18, c, d, 'iron', caps=(False, False))
+    e = c + d * (l / 2 + r * .14); 
+    if fire: p.lathe('works', [(0, r * .42), (r * .1, r * .42), (r * .1, r * .32)], 12, e - V((0, r * .3, 0)), d, 'iron', caps=(False, False)); p.lathe('glow', [(r * .05, .002), (r * .051, r * .34)][::-1], 12, e - V((0, r * .3, 0)), d, 'ember', caps=(False, False))
+    p.lathe('works', [(0, r * .22), (r * .1, r * .22), (r * .1, r * .17)], 12, e + V((0, r * .45, 0)), d, 'brass', caps=(False, False)); p.lathe('works', [(r * .05, r * .18), (r * .06, .002)], 12, e + V((0, r * .45, 0)), d, 'white', caps=(False, False))
+def horn(p, c, aim, r): p.lathe('works', [(0, r * .2), (r * .8, r * .25), (r * 1.5, r * .5), (r * 1.9, r), (r * 1.85, r * .9), (r * 1.3, r * .3)], 12, c, aim, 'brass', caps=(True, False))
+def lamp(p, c, aim, r): p.lathe('works', [(-r * .8, r * .4), (-r * .5, r * .9), (r * .3, r), (r * .4, r * 1.1), (r * .5, r)], 12, c, aim, 'iron'); p.lathe('glow', [(r * .5, r * .9), (r * .55, .002)], 12, c, aim, 'lamp', caps=(False, False))
+def coil(p, at, h, r):
+    """A Tesla coil: a copper winding under a brass ring."""
+    at = V(at); p.lathe('works', [(0, r * 1.2), (h * .1, r * 1.2), (h * .12, r * .5)] + [(h * (.14 + i * .05 + k * .025), r * (.5 if k else .62)) for i in range(13) for k in (0, 1)], 12, at, (0, 1, 0), 'copper'); p.lathe('works', [(h * .84, r * .5), (h * .8, r * 1.3), (h * .86, r * 1.7), (h * .94, r * 1.3), (h * .9, r * .5)], 16, at, (0, 1, 0), 'brass'); p.ball('glow', r * .42, at + V((0, h, 0)), 'lamp', 8)
+
+@more('field.hangar')
+def _(p):
+    X, Z, H, T = 23, 19, 9.5, 16; f = -X - .02
+    cog(p, (f - .25, H + 4.1, 0), 3.1, (-1, 0, 0), 22, .4); hazard(p, (f, 7.9, -8.6), (f, 7.9, 8.6), .8, (-1, 0, 0), 14, .55)
+    for s in S2:
+        p.box(.5, 7.8, .5, (f - .15, 3.9, s * 8.9), tone='iron', bevel=.05); lamp(p, (f - .5, 9.3, s * 5.6), (-1, -.5, 0), .5); horn(p, (f - .2, H + 5.6, s * 4.1), (-1, .1, s * .3), .55)
+        w = s * (Z + .75); pipe(p, [(-21, 6.3, w), (-8, 6.3, w), (6, 6.3, w), (19, 6.3, w), (20.4, 5.2, w), (20.4, 0, w)], .34, 'copper', (1, 2, 3)); pipe(p, [(-21, .2, w), (-21, 5, w), (-19.6, 5.4, w), (-2, 5.4, w), (12, 5.4, w), (17.6, 5.4, w), (18.6, 4.4, w), (18.6, 0, w)], .2, 'iron', (3, 4, 5))
+        for x in (-14, 0, 14): cog(p, (x, 6.3, w + s * .42), .62, (0, 0, s), 10, .16, 'red')  # valve wheels
+        for x in (-20.7, 21): p.box(1, H, 1, (x, H / 2, s * (Z + .25)), tone='iron', bevel=.08)
+    for x, r, h in ((-16, 1.25, 8.5), (18.6, 1.5, 11), (14.2, 1.1, 9)): funnel(p, (x, T - 4 if x < 0 else T - 5.5, 6.4 if x < 0 else -8), h, r, band='yellow')
+    boiler(p, (X + 2.4, 3, -5), 13, 2.2, (0, 0, 1)); pipe(p, [(X + 2.4, 5, -9), (X + 2.4, 8, -9), (X + 1.4, 9, -9), (18.6, 11.6, -8)], .5, 'copper', (1, 2)); [p.box(3.4, 1.2, .8, (X + 2.4, .6, z), tone='iron', bevel=0) for z in (-9, -1)]
+@more('field.tower')
+def _(p):
+    for a in S2:
+        for b in S2: p.box(.9, 11.2, .9, (a * 4.4, 5.6, b * 4.4), tone='iron', bevel=.08); lamp(p, (a * 5.3, 17.2, b * 5.3), (a, -.35, b), .45)
+    pipe(p, [(-4.9, 0, 2.8), (-4.9, 5, 2.8), (-4.9, 10.2, 2.8), (-4, 12.4, 2.8), (-3.8, 16, 2.8)], .26, 'copper', (1, 2)); pipe(p, [(-4.9, 0, 3.5), (-4.9, 5.6, 3.5), (-4.9, 10.2, 3.5), (-3.9, 12.6, 3.4), (-3.8, 16, 3.4)], .15, 'iron', (1, 2))
+    for o in ((-1, 0, 0), (0, 0, 1), (0, 0, -1)): c = V(o) * 4.6 + V((0, 6.2, 0)); cog(p, c, 1.35, o, 16, .25); p.lathe('glow', [(.12, .95), (.13, .002)], 16, c, o, 'lit', caps=(False, False)); k = V((o[2], 0, -o[0])); bar(p, c + V(o) * .2, c + V(o) * .2 + V((0, .8, 0)), .06, 'dark', 3); bar(p, c + V(o) * .2, c + V(o) * .2 + k * .55, .07, 'dark', 3)  # clocks
+    coil(p, (-2.2, 21.4, 2.2), 6, .9); funnel(p, (3.4, 11, 3.4), 13.5, .62, band='yellow'); [horn(p, (0, 24.4, 0), (math.sin(a), .1, math.cos(a)), .6) for a in (.6, 2.7, 4.8)]
+@more('field.depot')
+def _(p):
+    boiler(p, (-10.5, 2.3, 6), 7, 1.9, (0, 0, -1), 'green', False); pipe(p, [(-10.5, 4.2, 7), (-10.5, 5.6, 7), (-9.4, 6, 7), (-8.2, 5.4, 7), (-8.2, 0, 7)], .26, 'copper', (1, 3)); cog(p, (-10.5, 5.2, 4), .8, (0, 1, 0), 10, .16, 'red'); bar(p, (-10.5, 4, 4), (-10.5, 5.2, 4), .12, 'brass')
+    for s in S2: cog(p, (2 + s * 1.15, 9.1, -12), .95, (s, 0, 0), 14, .25); hazard(p, (9 * s - .5, .1, -8.9), (9 * s + .5, .1, -8.9), 2.4, (0, 0, 1), 2)
+@more('field.flak')
+def _(p):
+    for s in S2: cog(p, (s * 1.5, 2.5, 0), 1.05, (s, 0, 0), 16, .2)
+    for i in range(8): a = i / 8 * math.tau; p.box(1.5, .5, .2, (math.sin(a) * 5.25, .32, math.cos(a) * 5.25), (0, a, 0), 0, 'yellow' if i % 2 else 'dark')
+@more('field.truck')
+def _(p):
+    p.lathe('works', [(-.1, .05), (0, .62), (1.9, .74), (2, .6)], 12, (0, 1.95, -4.15), (0, 0, 1), 'green')
+    for i in range(5): p.box(.07, 1.05 - abs(i - 2) * .14, .1, ((i - 2) * .2, 1.9, -4.24), tone='brass', bevel=0)
+    for s in S2:
+        pipe(p, [(s * 1.3, 1.2, -2), (s * 1.3, 1.2, -.5), (s * 1.3, 1.8, -.35), (s * 1.3, 4, -.35)], .13, 'burnt', (1, 3)); p.lathe('glow', [(.02, .1), (.021, .002)], 8, (s * 1.3, 4.02, -.35), (0, 1, 0), 'ember', caps=(False, False)); hazard(p, (s * 1.24 - .9 if s > 0 else -2.14 + .9, .75, 4.05), (s * 1.24 if s > 0 else -.34, .75, 4.05), .4, (0, 0, 1), 3)
+@more('town.water')
+def _(p):
+    for y in (24.5, 26.4): p.lathe('works', [(y, 5), (y, 5.14), (y + .4, 5.14), (y + .4, 5)], 16, (0, 0, 0), (0, 1, 0), 'iron', caps=(False, False))
+    for i in range(3): pipe(p, [(1.3 + i * .1, 0, .5 - i * .6), (1.3, 11, .5 - i * .6), (1.3, 21.5, .5 - i * .6)], .26, 'copper' if i != 1 else 'iron', (1,))
+@more('town.works')
+def _(p):
+    for z, x in ((8.9, 4), (-8.9, -6)):
+        s = math.copysign(1, z); cog(p, (x, 8.4, z), 2.7, (0, 0, s), 20, .5); cog(p, (x + 4.1, 7.3, z), 1.6, (0, 0, s), 12, .5, 'iron', 'brass')
+    for i, x in enumerate((-9, -2.5, 4, 10.5)): funnel(p, (x, 10.6, -5 if i % 2 else 4), 9 + i % 2 * 3, 1, band='yellow')
+    for y, t, r in ((8.2, 'copper', .5), (6.9, 'iron', .35)): pipe(p, [(-17, y, 2 + r), (-15, y, 2 + r), (-13.2, y, 2 + r)], r, t, (0, 1)); pipe(p, [(13, y, 0), (15, y, 0), (17, y, -1), (17, y, -2)], r, t, (1,))
+    boiler(p, (4, 3, 12.4), 15, 2.6, (-1, 0, 0)); [p.box(1, 1.4, 4, (x, .7, 12.4), tone='iron', bevel=0) for x in (-1, 9)]; pipe(p, [(8, 5.4, 12.4), (8, 8.6, 12.4), (8, 9.4, 11), (8, 9.4, 7.8)], .5, 'copper', (1, 2))
+@more('camp.hut')
+def _(p):
+    for x, z, h, r in ((-9, -8, 9, 1.3), (-7, 9, 11, 1.5), (4, -3, 8, 1)): funnel(p, (x, 10, z), h, r, 'rusty', band='red')
+    f = -21.1
+    for i in range(9): z = -6.6 + i * 1.65; p.lathe('works', [(0, .55), (2.1 - (i % 2) * .5, .02)], 4, (f, 7.9, z), (-.15, -1, 0), 'steel', smooth=False)  # teeth over the door
+    c = (f - .1, 10.2, 0); cog(p, c, 2.5, (-1, 0, 0), 14, .3, 'rusty'); p.lathe('glow', [(.16, 1.1), (.17, .002)], 14, c, (-1, 0, 0), 'ember', caps=(False, False))
+    for s in S2:
+        hazard(p, (f - .2, .2, s * 8 - .7), (f - .2, .2, s * 8 + .7), 7.6, (-1, 0, 0), 1); lamp(p, (f - .6, 9.4, s * 6.8), (-1, -.4, 0), .6)
+        for i in range(3): bar(p, (-22.5, 0, s * (10 + i * 2.4)), (-25.2, 4.6, s * (10.4 + i * 2.5)), .2, 'rusty')
+    for k in range(5): z = -16 + k * 8; p.lathe('works', [(0, .4), (3, .02)], 5, (0, 12.7, z), (0, 1, 0), 'iron', smooth=False)
+    boiler(p, (23.4, 2.6, 0), 9, 2, (0, 0, 1))
+@more('camp.tower')
+def _(p):
+    for i in range(8): a = (i + .5) / 8 * math.tau; d = V((math.sin(a), 0, math.cos(a))); p.lathe('works', [(0, .22), (3, .02)], 4, d * 4.4 + V((0, 20.4, 0)), d + V((0, .55, 0)), 'rusty', smooth=False)
+    horn(p, (3.4, 23.6, 3.4), (1, .2, 1), 1); horn(p, (3.4, 23.6, -3.4), (1, .2, -1), 1); p.lathe('works', [(0, 1), (1.2, 1.1), (1.3, 1)], 10, (0, 20.3, 0), (0, 1, 0), 'rusty'); p.lathe('glow', [(1.1, .9), (1.11, .002)], 10, (0, 20.3, 0), (0, 1, 0), 'ember', caps=(False, False))
+@more('ship.hull')
+def _(p):
+    for a in (.62, 1.15, 1.95, 2.45):  # armour belts from nose to tail, with lit portholes along the one by the deck
+        for s in S2: p.tube([(math.sin(a) * s * (HR(z) + .35), math.cos(a) * (HR(z) + .35), z) for z in range(-205, 206, 20)], .7 if a in (1.15, 1.95) else .45, 'hulld', 4, smooth=1)
+    for i in range(18):
+        for s in S2: z = -170 + i * 20; a = 1.36; d = V((math.sin(a) * s, math.cos(a), 0)); c = d * HR(z) + V((0, 0, z)); p.lathe('works', [(-.3, 2), (.5, 2), (.55, 1.5)], 12, c, d, 'brass', caps=(False, False)); p.lathe('glow' if i % 3 else 'works', [(.4, 1.55), (.42, .002)], 12, c, d, 'lit' if i % 3 else 'window', caps=(False, False))
+    for s in S2:  # steam mains under the outer skin's shoulder
+        for a, t, r in ((1.62, 'copper', .8), (1.72, 'iron', .5)): pts = [(math.sin(a) * s * (HR(z) + 1.1), math.cos(a) * (HR(z) + 1.1), z) for z in range(-150, 151, 30)]; pipe(p, pts, r, t, range(1, 10, 2))
+    for z in (-62, -44, 62, 80, 98): funnel(p, (0, HR(z) - 1, z), 17 if z < 0 else 15, 2.3, 'burnt', .25, 'red'); pipe(p, [(0, HR(z) + 1.4, z), (6, HR(z) + 1.2, z + 4), (12, HR(z) * .94 + .6, z + 5), (17, HR(z) * .87, z + 5)], .7, 'copper', (1, 2))
+    for i in range(12): a = i / 12 * math.tau; p.tube([(math.sin(a) * (HR(z) + .6), math.cos(a) * (HR(z) + .6), z) for z in (-234.4, -232, -226, -216, -205)], [.3, .5, .6, .6, .4], 'brass', 4, smooth=1)  # ribs of the prow
+    for z in (-92, 38):
+        c = V((49, -8, z)); p.lathe('works', [(-14.3, 4.3), (-14.5, 4.9), (-13.6, 5.3), (-12.9, 5.2)], 24, c, tone='brass', caps=(False, False)); cog(p, c + V((0, 0, -13.2)), 3.6, (0, 0, -1), 20, .5); p.lathe('works', [(-5, 5.5), (-4.9, 5.75), (-3.9, 5.75), (-3.8, 5.5)], 20, c, tone='iron', caps=(False, False))
+        for i in range(3): funnel(p, (49, -3.6, z - 6 + i * 4.4), 8.5, 1, 'burnt', .5, 'yellow', 12)
+        p.lathe('works', [(12.5, 1.7), (15.5, 2.3), (15.6, 1.9), (13, 1.4)], 14, c + V((0, .8, 0)), tone='burnt', caps=(False, False)); p.lathe('glow', [(14.01, 1.7), (14, .002)], 12, c + V((0, .8, 0)), tone='ember', caps=(False, False))
+@more('ship.deck')
+def _(p):
+    for e in S2: hazard(p, (-e * W, -3.3, e * (L + .7)), (e * W, -3.3, e * (L + .7)), 2.6, (0, 0, e), 26, .15)
+    for s in S2:
+        for y, t, r in ((-5.3, 'copper', .55), (-6.9, 'iron', .4), (-8.1, 'copper', .3)): pipe(p, [(s * (W + .9), y, z) for z in range(-150, 151, 25)], r, t, range(1, 12, 2))
+        for z in (-26, -4, 18, 40): boiler(p, (s * 15, -17.5, z), 13, 2.3, (0, 0, -1)); pipe(p, [(s * 15, -15.2, z + 3), (s * 15, -12.6, z + 3), (s * 13.6, -11.8, z + 3), (s * 11.6, -11.8, z + 3)], .5, 'copper', (1, 2))
+        for z in (-36, 50): cog(p, (s * 9.6, -22, z - 7), 3.1, (s, 0, 0), 18, .6)
+        for z in (-165.9, 165.9): lamp(p, (s * (W - 3), -5.4, z), (0, -.15, z), 1.3)
+    for i in range(4): x = -4.5 + i * 3; p.lathe('works', [(0, .9), (6, .9), (7, 1.35), (7.05, 1), (5.5, .8)], 12, (x, -18, 51), (0, -.35, 1), 'burnt', caps=(False, False)); p.lathe('glow', [(6.01, .95), (6, .002)], 10, (x, -18, 51), (0, -.35, 1), 'ember', caps=(False, False))
+    x, z = 41.5, 28  # the island
+    for k in (9.5, 13.6): funnel(p, (x + 1.6, 9, z + k), 15, 1.15, 'rusty', .06, 'yellow')
+    for y, t in ((1.3, 'copper'), (7.9, 'iron')): pipe(p, [(x - 6.75, y, z + k) for k in (-14.5, -7, 0, 7, 14.5)], .24, t, (1, 2, 3))
+    cog(p, (x - 6.8, 13.6, z + 7.4), 1.7, (-1, 0, 0), 16, .35); p.lathe('glow', [(.2, 1.15), (.21, .002)], 16, (x - 6.8, 13.6, z + 7.4), (-1, 0, 0), 'lit', caps=(False, False)); bar(p, (x - 5.4, 13.6, z + 7.4), (x - 6.9, 13.6, z + 7.4), .3)
+    for s in S2: horn(p, (x + s * 3, 21, z - 6.4), (s * .3, .1, -1), 1.1); coil(p, (x + s * 5, 18.2, z + 3.4), 5.5, .8)
+    hazard(p, (x - 6.55, .1, z - 15), (x - 6.55, .1, z + 15), .8, (-1, 0, 0), 20, .1)
+    cog(p, (38 - 2.3, 5.4, -28), 1.5, (-1, 0, 0), 14, .3)
 
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:]; only = a[1:]; bpy.ops.wm.read_factory_settings(use_empty=True); t = time.time()
