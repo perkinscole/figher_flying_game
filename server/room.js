@@ -77,7 +77,7 @@ export class Room {
   /** Parked at home, nobody can hurt you. */
   safe(p) { return !p.bot && p.s.ground && placeAt(...p.s.p) === BASES[p.base]; }
   hurt(q, n, by, how) {
-    if (q.dead || this.safe(q)) return;
+    if (q.dead || (how !== 'belly' && this.safe(q))) return;
     q.hp -= n; if (by) { q.by = by; q.byAt = this.t; }
     if (!q.bot) this.tell(q, { k: 'ow', hp: q.hp, from: by?.s?.p || null, how });
     if (q.hp <= 0) this.down(q, by || (this.t - (q.byAt ?? -99) < 9 ? q.by : null), how);
