@@ -111,7 +111,7 @@ export function coat(id, no, fine = false) {
     for (const y of [512, 640]) { for (let i = 1; i < 10; i++) p.line(W * (0.5 + i * 0.05), y, W * (0.5 + i * 0.05), y + 128); p.line(W / 2, y + 40, W, y + 40); } for (const x of [0.53, 0.94]) { g.fillStyle = band; g.fillRect(W * x, 512, 24, 128); }
     p.age(80); for (const x of [0.43, 0.57]) p.soot(W * x, 20, 230, 24, 0.42, true); for (const x of [0.3, 0.33, 0.67, 0.7]) p.soot(W * x, 4, 90, 9, 0.35, true);
     for (let i = 0; i < 120; i++) { const y = [42, 108, 187][i % 3] + (i % 2) * F; p.streak(r() * W, y, 0, 20 + r() * 50, 1 + r() * 3, 0.1 + r() * 0.2, r() < 0.3 ? '96,50,26' : undefined); }
-    for (const y of [0, F]) { p.chips(0, y, W, 7, 260, 1.1); p.chips(0, y + F - 7, W, 7, 110, 0.8); p.chips(0, y + 183, W, 8, 90, 0.7); } p.chips(W * 0.36, 30, W * 0.28, 150, 150); p.chips(0, 0, W, 768, 130, 0.8); p.chips(0, 512, W / 2, 20, 50); p.chips(W / 2, 512, W / 2, 9, 60); p.chips(W / 2, 640, W / 2, 9, 40);
+    for (const y of [0, F]) { p.chips(0, y, W, 11, 420, 1.2); p.chips(0, y + F - 7, W, 7, 110, 0.8); p.chips(0, y + 183, W, 8, 90, 0.7); } p.chips(W * 0.34, 20, W * 0.32, 170, 260, 1.15); p.chips(0, 0, W, 768, 130, 0.8); p.chips(0, 512, W / 2, 20, 50); p.chips(W / 2, 512, W / 2, 9, 60); p.chips(W / 2, 640, W / 2, 9, 40);
   });
   const out = { body, wing, swatch: [base, blot, band] }; made.set(key, out); return out;
 }

@@ -184,7 +184,7 @@ def tipped(st, k=1):
     x, y, z, c, t = st[-1]; return [*st, (x + c * .12 * k, y, z + c * .07, c * .84, t * .8), (x + c * .2 * k, y, z + c * .22, c * .58, t * .55), (x + c * .235 * k, y, z + c * .4, c * .3, t * .4)]
 def thick(st): a = st[0]; b = along(st, .85); c = along(st, 1.25); return [(a[0], a[1], a[2] - .06, a[3] + .12, a[4] * 1.75), (b[0], b[1], b[2] - .02, b[3] + .05, b[4] * 1.35), c, *[s for s in st if s[0] > 1.3]]
 def lamp(p, x, st, s, r=.1):
-    c = along(st, x); p.lathe('works', [(-.02, r * 1.1), (.12, r * 1.25), (.3, r * .5)], 12, (s * x, c[1] + .01, c[2] - .03), tone='steel'); p.lathe('glow', [(-.05, r * .5), (-.03, r)], 12, (s * x, c[1] + .01, c[2] - .03), tone='lamp', caps=(True, False))
+    c = along(st, x); p.lathe('works', [(-.02, r * 1.1), (.12, r * 1.25), (.3, r * .5)], 12, (s * x, c[1] + .01, c[2] - .03), tone='steel'); p.lathe('glow', [(-.05, r * .3), (-.03, r * .62)], 12, (s * x, c[1] + .01, c[2] - .03), tone='lamp', caps=(True, False))
 def wing(p, st, straps, wide=None, tips=1.0, root=True):
     p.full = wide or tipped(st)[-1][0]; full = tipped(thick(st) if root else st, tips)
     for s in S2:
@@ -192,7 +192,7 @@ def wing(p, st, straps, wide=None, tips=1.0, root=True):
         for x in straps: p.strap(full, x, s)
         for x in (.45, .68, .9):  # hinge fairings below
             X = .5 + (st[-1][0] - .5) * x; c = along(st, X); p.hull('works', [(c[2] + c[3] * .55, .02, .02, c[1] - .03 * c[3], 2), (c[2] + c[3] * .72, .035, .07, c[1] - .055 * c[3], 2.4), (c[2] + c[3] * .98, .015, .015, c[1] - .01, 2)], 8, 2, 'iron', x=s * X)
-        t = full[-2]; p.ball('glow', .06, (s * (t[0] + .03), t[1] + .03, t[2] + .05), 'red_light' if s < 0 else 'green_light', 8)
+        t = full[-2]; p.ball('glow', .035, (s * (t[0] + .03), t[1] + .03, t[2] + .05), 'red_light' if s < 0 else 'green_light', 8)
         c = along(st, 1.02); p.fine = True
         p.tube([(s * .82, c[1] + .36, c[2] + c[3] * .2), (s * 1.0, c[1] + top(c, .3) + .05, c[2] + c[3] * .32), (s * 1.3, along(st, 1.3)[1] + top(c, .4) + .03, c[2] + c[3] * .42), (s * 1.62, along(st, 1.62)[1] + top(c, .5) + .01, c[2] + c[3] * .5)], .02, 'hose', 6)
         p.tube([(s * .82, c[1] + .36, c[2] + c[3] * .24), (s * 1.0, c[1] + top(c, .3) + .05, c[2] + c[3] * .36), (s * 1.4, along(st, 1.4)[1] + top(c, .4) + .02, c[2] + c[3] * .5)], .014, 'copper', 6); p.fine = False
