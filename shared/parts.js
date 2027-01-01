@@ -36,5 +36,11 @@ export function statsOf(fit, load = 0) {
   const weight = 1 - Math.min(1, load / 12) * 0.16;
   return { thrust: sum('thrust') * weight, vmax: sum('vmax') * (0.5 + weight / 2), turn: sum('turn') * weight, roll: sum('roll'), stall: sum('stall') * (2 - weight), hp: sum('hp'), dps: sum('dps'), rate: sum('rate'), heat: sum('heat'), cargo: sum('cargo'), steady: sum('steady'), big: p.some((x) => x.big), sealed: p.some((x) => x.sealed) };
 }
+/** What it takes to turn a plane into `want`: parts already in the depot are free, the rest are built. `fresh` is a new plane, which starts as a bare airframe. */
+export function bill(me, want, fresh = false) {
+  const from = fresh ? STARTER : me.planes[me.at].fit, cost = fresh ? { ...NEW_PLANE } : c(0), build = [], swap = [];
+  for (const slot of Object.keys(SLOTS)) { const id = want[slot]; if (id === from[slot]) continue; swap.push(slot); if (PARTS[id].starter || me.parts[id] > 0) continue; build.push(id); for (const k of Object.keys(cost)) cost[k] += PARTS[id].cost[k]; }
+  return { cost, build, swap };
+}
 export const canPay = (have, cost) => Object.keys(cost).every((k) => (have[k] || 0) >= cost[k]);
 export function pay(have, cost) { for (const k of Object.keys(cost)) have[k] -= cost[k]; }

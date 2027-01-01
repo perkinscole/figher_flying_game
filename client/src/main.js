@@ -51,7 +51,7 @@ if (!plainSky) { volumes = makeVolumes(gl, { steps: quality.steps, suns: quality
 
 /* ---- who is here ---- */
 const S = { me: null, id: 0, prof: null, home: BASES[0], hold: [], hp: 100, max: 100, stall: 36, others: [], crates: [], sites: WRECKS.map(() => 4), camps: CAMPS.map(() => 6), storms: [], course: null, aim: [0, 0, 0], heat: 0, head: 0, alt: 0, owner: (i) => [...folk.values()].find((f) => f.base === i) };
-const folk = new Map(), crates = new Map(); let net, model, st = statsOf(STARTER), clock = 0, clockAt = 0, picked = null, joined = false, job = null, busy = 0, shake = 0, lean = 0, surge = 0, beep = 0, tally = new Map(), cool = 0, raidAt = -1e9, warned = '', spin = 2.5, tilt = 0.25, camQ = new THREE.Quaternion(), camP = new THREE.Vector3();
+const folk = new Map(), crates = new Map(); let net, model, st = statsOf(STARTER), clock = 0, clockAt = 0, picked = null, joined = false, job = null, busy = 0, shake = 0, lean = 0, surge = 0, beep = 0, tally = new Map(), cool = 0, raidAt = -1e9, warned = '', spin = 2.5, tilt = 0.25, swing = null, camQ = new THREE.Quaternion(), camP = new THREE.Vector3();
 const now = () => clock + (performance.now() - clockAt) / 1000;
 const put = (m, p, q) => { m.group.position.set(...p); m.group.quaternion.set(...q); };
 
@@ -78,7 +78,7 @@ const news = {
   },
   bye(m) { const f = folk.get(m.id); if (!f) return; f.model && drop(f.model); folk.delete(m.id); note('PILOT', `${m.name} left`); },
   put(m) { const k = S.me?.boost; S.me = newPlane(m.p, 0); S.me.q = [...m.q]; S.me.ground = ground(...m.p).h > m.p[1] - 6; input.gear = S.me.ground; S.me.gear = +S.me.ground; if (!S.me.ground) { S.me.spd = 80; S.me.v = forward(S.me).map((v) => v * 80); } if (k) S.me.boost = k; S.hp = m.hp; S.hold = m.hold; S.dead = false; $('#dead').hidden = true; picked = null; S.heat = 0; S.jam = false; dress(); camP.set(...m.p); camQ.set(...m.q); },
-  me(m) { S.prof = m.me; S.hp = m.hp; if (m.hold) { if (m.hold.length < S.hold.length) snd.cash(); S.hold = m.hold; } dress(); shop.fresh(S.prof); },
+  me(m) { S.prof = m.me; S.hp = m.hp; if (m.hold) { if (m.hold.length < S.hold.length) snd.cash(); S.hold = m.hold; } const built = shop.fresh(S.prof); dress(); if (built) { spanner(); toast(built === 'new' ? 'FRESH OUT OF THE SHOP' : 'BOLTED ON', S.prof.planes[S.prof.at].name.toUpperCase(), 2200); } },
   hp(m) { S.hp = m.hp; },
   t(m) {
     const off = m.t - now(); if (Math.abs(off) > 0.6) { clock = m.t; clockAt = performance.now(); } else { clock = now() + off * 0.08; clockAt = performance.now(); }
@@ -98,11 +98,13 @@ const news = {
   flak(m) { shots.push({ p: [...m.from], v: m.to.map((v, i) => (v - m.from[i]) / 0.8), life: 0.8, big: true }); setTimeout(() => { smoke.add({ p: m.to, s: 3, grow: 9, c: [0.12, 0.11, 0.1], a: 0.8, life: 2.2 }); smoke.add({ p: m.to, s: 3, grow: 12, c: [1, 0.75, 0.4], a: 0.9, life: 0.2, glow: 1 }); const d = S.me ? dist(m.to, S.me.p) : 999; snd.boom(clamp(0.35 - d / 1600, 0, 0.3)); }, 800); },
   bolt() { air.flash = 1; snd.thunder(); },
   raid(m) { raidAt = performance.now(); const f = folk.get(m.id); if (f) f.thief = performance.now(); snd.alarm(); toast(`${m.by.toUpperCase()} IS AT YOUR AIRFIELD`, 'YOU’RE BEING ROBBED!', 3600); note('RAID', `${m.by} is taking your stuff`, 'bad'); },
-  say(m) { note(m.name, m.text); }, no(m) { note('NO', m.why); },
+  say(m) { note(m.name, m.text); }, no(m) { shop.refused(); note('NO', m.why); },
 };
 const hear = (m) => { news[m.k]?.(m); chatter.news(m); };
 function drop(m) { scene.remove(m.group); m.free(); }
-let worn = ''; function dress() { const pl = S.prof.planes[S.prof.at], k = JSON.stringify([pl.fit, pl.paint, pl.no]); st = statsOf(pl.fit, S.hold.length); S.max = st.hp; S.stall = st.stall; if (k !== worn || !model) { if (worn && shop.open) { snd.wrench(); for (let i = 0; i < 8; i++) smoke.add({ p: S.me.p.map((v, n) => v + (Math.random() - 0.5) * (n === 1 ? 2 : 8)), s: 1, grow: 3, c: [0.75, 0.7, 0.6], a: 0.35, life: 0.9 }); } worn = k; if (model) drop(model); model = buildPlane(pl.fit, pl.paint, pl.no, true); scene.add(model.group); } holdText(); }
+function spanner() { snd.wrench(); for (let i = 0; i < 8; i++) smoke.add({ p: S.me.p.map((v, n) => v + (Math.random() - 0.5) * (n === 1 ? 2 : 8)), s: 1, grow: 3, c: [0.75, 0.7, 0.6], a: 0.35, life: 0.9 }); }
+/** Puts your plane on the screen. In the workshop that can be one you are only trying out; how it flies always comes from the real one. */
+let worn = ''; function dress() { const own = S.prof.planes[S.prof.at], pl = shop.plan || own, k = JSON.stringify([pl.fit, pl.paint, pl.no]); st = statsOf(own.fit, S.hold.length); S.max = st.hp; S.stall = st.stall; if (k !== worn || !model) { if (worn && shop.open) { if (shop.plan) snd.tick(); else spanner(); } worn = k; if (model) drop(model); model = buildPlane(pl.fit, pl.paint, pl.no, true); scene.add(model.group); } holdText(); }
 
 /* ---- things that go bang ---- */
 function explode(p, v) { const d = dist(p, cam.position.toArray()); snd.boom(clamp(1 - d / 2200, 0.05, 1)); if (d < 300) shake = 1; for (let i = 0; i < 16; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 7), v: v.map((q) => q * 0.35 + (Math.random() - 0.5) * 34), s: 3 + Math.random() * 4, grow: 9, c: [1, 0.72, 0.3], a: 0.95, life: 0.5 + Math.random() * 0.6, glow: 1, slow: 2.2 }); for (let i = 0; i < 24; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 8), v: v.map((q) => q * 0.3 + (Math.random() - 0.5) * 24), s: 4 + Math.random() * 3, grow: 6, c: [0.1, 0.085, 0.07], a: 0.8, life: 2.5 + Math.random() * 3, slow: 1.4, rise: 3 }); for (let i = 0; i < 26; i++) smoke.add({ p, v: v.map((q, n) => q * 0.4 + (Math.random() - (n === 1 ? 0.3 : 0.5)) * 90), s: 0.5 + Math.random() * 0.5, grow: 0.2, c: [1, 0.78, 0.38], a: 1, life: 0.9 + Math.random() * 1.1, glow: 1, slow: 0.5, rise: -24 }); }
@@ -197,7 +199,7 @@ function trail(s, m, hp, _, dt, use) {
 const Q = new THREE.Quaternion(), V = new THREE.Vector3(), U = new THREE.Vector3();
 function camera(dt, me) {
   V.set(...me.p); if (S.dead) { cam.position.lerp(U.copy(V).add(new THREE.Vector3(0, 26, 0)).addScaledVector(new THREE.Vector3(...forward(me)), -48), dt * 1.2); cam.lookAt(V); return; }
-  if (shop.open) { const tall = cam.aspect < 1, r = tall ? 25 : 19; if (!shopDrag) spin += dt * 0.1; cam.position.set(V.x + Math.sin(spin) * Math.cos(tilt) * r, V.y + 1 + Math.sin(tilt) * r, V.z + Math.cos(spin) * Math.cos(tilt) * r); cam.lookAt(V); tall ? cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.24, innerWidth, innerHeight) : cam.setViewOffset(innerWidth, innerHeight, Math.min(200, innerWidth * 0.26), 0, innerWidth, innerHeight); camQ.set(...me.q); return; }
+  if (shop.open) { const tall = cam.aspect < 1, r = tall ? 30 : 21; if (shopDrag) swing = null; else if (swing) { const k = 1 - Math.exp(-4 * dt); spin += Math.atan2(Math.sin(swing[0] - spin), Math.cos(swing[0] - spin)) * k; tilt += (swing[1] - tilt) * k; if (Math.abs(Math.sin((swing[0] - spin) / 2)) < 0.01) swing = null; } else spin += dt * 0.1; cam.position.set(V.x + Math.sin(spin) * Math.cos(tilt) * r, V.y + 1 + Math.sin(tilt) * r, V.z + Math.cos(spin) * Math.cos(tilt) * r); cam.lookAt(V); tall ? cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * (shop.look ? 0.13 : 0.25), innerWidth, innerHeight) : cam.setViewOffset(innerWidth, innerHeight, Math.min(200, innerWidth * 0.26), 0, innerWidth, innerHeight); camQ.set(...me.q); return; }
   if (cam.view?.enabled) cam.clearViewOffset();
   Q.set(...me.q); camQ.slerp(Q, 1 - Math.exp(-(me.ground ? 3.5 : 5.2) * dt)); const back = cam.aspect < 1 ? 27 : 21, k = clamp((me.spd - 40) / 90, 0, 1);
   // The camera rolls with the plane, but less, so the horizon stays readable.
@@ -223,8 +225,9 @@ let eased = 0; function easier() {
 
 /* ---- buttons ---- */
 const close = (e) => { e.hidden = true; }; $('#dead .go').onclick = () => { net.say({ k: 'again' }); };
-$('#shopBtn').onclick = () => { spin = -S.head + 2.5; tilt = 0.3; shop.show(S.prof, (m) => net.say(m), () => {}); $('#shopBtn').hidden = true; };
-let shopDrag = null; $('#pads').addEventListener('pointerdown', (e) => { snd.wake(); if (shop.open) shopDrag = [e.clientX, e.clientY]; }); $('#pads').addEventListener('pointermove', (e) => { if (!shopDrag) return; spin -= (e.clientX - shopDrag[0]) * 0.009; tilt = clamp(tilt + (e.clientY - shopDrag[1]) * 0.006, 0.03, 1.3); shopDrag = [e.clientX, e.clientY]; }); addEventListener('pointerup', () => { shopDrag = null; }); addEventListener('pointercancel', () => { shopDrag = null; });
+$('#shopBtn').onclick = () => { spin = -S.head + 2.5; tilt = 0.3; swing = null; shop.show(S.prof, (m) => net.say(m), { shut: dress, tried: dress, face(slot) { const v = VIEWS[slot]; swing = v && [v[0] - S.head, v[1]]; } }); $('#shopBtn').hidden = true; };
+/** The side each part is best seen from: round from the tail, and how high up. */
+const VIEWS = { engine: [2.5, 0.2], guns: [2.75, 0.16], wings: [2.35, 0.62], tail: [0.75, 0.3], hull: [1.75, 0.2] }; let shopDrag = null; $('#pads').addEventListener('pointerdown', (e) => { snd.wake(); if (shop.open) shopDrag = [e.clientX, e.clientY]; }); $('#pads').addEventListener('pointermove', (e) => { if (!shopDrag) return; spin -= (e.clientX - shopDrag[0]) * 0.009; tilt = clamp(tilt + (e.clientY - shopDrag[1]) * 0.006, 0.03, 1.3); shopDrag = [e.clientX, e.clientY]; }); addEventListener('pointerup', () => { shopDrag = null; }); addEventListener('pointercancel', () => { shopDrag = null; });
 const openMap = () => { const m = $('#map'); m.hidden = !m.hidden; if (!m.hidden) drawMap($('#map canvas'), S, map); }; $('#mapBtn').onclick = openMap; $('#map .x').onclick = () => close($('#map'));
 $('#map canvas').onclick = (e) => { const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 * WORLD - WORLD, z = (e.clientY - r.top) / r.height * 2 * WORLD - WORLD, list = [...WRECKS, ...CAMPS, PORT, ...BASES.filter((b) => b === S.home || S.owner(b.id))].map((q) => [Math.hypot(q.x - x, q.z - z), q]).sort((a, b) => a[0] - b[0]), q = list[0]; if (q[0] > 800) return; picked = pin(q[1]); if (q[1].kind === 'base') picked.label = q[1] === S.home ? 'HOME' : S.owner(q[1].id).name.toUpperCase(); course(); drawMap(e.target, S, map); setTimeout(() => close($('#map')), 350); };
 input.invert = store.get('invert') !== '0'; // like a real stick: pull back to climb
