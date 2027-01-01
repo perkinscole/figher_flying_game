@@ -29,14 +29,18 @@ export function concrete(w, h, slab, marks, tone = [176, 160, 136]) {
     g.lineWidth = 1; g.strokeStyle = 'rgba(50,36,28,.5)'; for (let i = 0; i < w * h / 9000; i++) { let x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (r() - 0.5) * slab * 0.5; y += (r() - 0.5) * slab * 0.5; g.lineTo(x, y); } g.stroke(); }
   });
 }
-export function brick(w, h, base = '#7d4030') {
-  return canvas(w, h, (g) => { const r = rng(9); g.fillStyle = base; g.fillRect(0, 0, w, h); for (let y = 0, k = 0; y < h; y += 8, k++) for (let x = -(k % 2) * 10; x < w; x += 20) { g.fillStyle = `rgba(${r() < 0.5 ? '30,14,10' : '205,130,95'},${r() * 0.3})`; g.fillRect(x + 1, y + 1, 18, 6); } grime(g, w, h, 30, r, '20,14,12', 0.3, 50);
-    for (let x = w / 8; x < w; x += w / 4) { g.fillStyle = '#d8c6a2'; g.fillRect(x - w / 16 - 4, h * 0.28 - 4, w / 8 + 8, h * 0.42 + 8); g.fillStyle = '#26333a'; g.fillRect(x - w / 16, h * 0.28, w / 8, h * 0.42); g.fillStyle = 'rgba(150,190,200,.5)'; g.fillRect(x - w / 16, h * 0.28, w / 16, h * 0.16); g.strokeStyle = '#4b3a2c'; g.lineWidth = 3; for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(x - w / 16, h * (0.28 + 0.105 * k)); g.lineTo(x + w / 16, h * (0.28 + 0.105 * k)); g.stroke(); } g.beginPath(); g.moveTo(x, h * 0.28); g.lineTo(x, h * 0.7); g.stroke(); }
-  });
-}
-export function ribbed(w, h, base, ribs, dark = '40,30,24') {
-  return canvas(w, h, (g) => { const r = rng(21); g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < ribs; i++) { const x = i * w / ribs; g.fillStyle = `rgba(${dark},${0.25 + r() * 0.2})`; g.fillRect(x, 0, 2, h); g.fillStyle = 'rgba(255,240,215,.22)'; g.fillRect(x + 2, 0, 2, h); g.fillStyle = `rgba(${dark},${r() * 0.14})`; g.fillRect(x, 0, w / ribs, h); } for (let y = 0; y < h; y += h / 8) { g.fillStyle = `rgba(${dark},.25)`; g.fillRect(0, y, w, 2); } grime(g, w, h, 60, r, '70,40,22', 0.25, w / 9); for (let i = 0; i < 90; i++) { const k = g.createLinearGradient(0, 0, 0, h / 4); const x = r() * w, y = r() * h * 0.8; g.fillStyle = `rgba(66,38,22,${r() * 0.16})`; g.fillRect(x, y, 1 + r() * 4, r() * h * 0.3); void k; } });
-}
+/* ---- pictures that repeat over the models of buildings and the airship ---- */
+const tile = (c) => { const t = texture(c, { repeat: true, aniso: 8 }); t.flipY = false; return t; };
+/** Bricks without windows, 4 metres of wall. */
+export const bricks = () => tile(canvas(512, 512, (g, w, h) => { const r = rng(9); g.fillStyle = '#4c3a30'; g.fillRect(0, 0, w, h); for (let y = 0, k = 0; y < h; y += 16, k++) for (let x = -(k % 2) * 16; x < w; x += 32) { const v = r(); g.fillStyle = `hsl(${9 + r() * 9},${32 + r() * 16}%,${24 + v * 15}%)`; g.fillRect(x + 1, y + 1, 30, 14); g.fillStyle = 'rgba(255,220,190,.1)'; g.fillRect(x + 1, y + 1, 30, 2); } grime(g, w, h, 40, r, '18,12,10', 0.35, 90); grime(g, w, h, 20, r, '210,170,130', 0.16, 70); }));
+/** Roof sheets or tiles: white to be tinted. */
+export const roofing = () => tile(canvas(512, 512, (g, w, h) => { const r = rng(12); g.fillStyle = '#cfc4b6'; g.fillRect(0, 0, w, h); for (let y = 0, k = 0; y < h; y += 32, k++) for (let x = -(k % 2) * 13; x < w; x += 26) { g.fillStyle = `rgba(${r() < 0.5 ? '40,24,16' : '255,240,220'},${r() * 0.26})`; g.fillRect(x, y, 25, 31); g.fillStyle = 'rgba(30,18,12,.5)'; g.fillRect(x, y + 28, 26, 4); g.fillRect(x + 25, y, 1.5, 32); } grime(g, w, h, 50, r, '40,26,18', 0.3, 80); }));
+export const render = () => tile(canvas(256, 256, (g, w, h) => { const r = rng(15); g.fillStyle = '#efe8da'; g.fillRect(0, 0, w, h); grime(g, w, h, 60, r, '90,70,50', 0.2, 50); grime(g, w, h, 20, r, '255,250,235', 0.3, 40); for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(60,45,30,${r() * 0.12})`; g.fillRect(r() * w, r() * h, 2, 1); } }));
+/** The skin of the airship: riveted sheets, streaked by rain. 24 metres along, a tenth of the way round. */
+export const plating = () => tile(canvas(1024, 1024, (g, w, h) => { const r = rng(33); g.fillStyle = '#a89a80'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 128) for (let x = 0; x < w; x += 256) { const v = r(); g.fillStyle = v < 0.5 ? `rgba(40,34,28,${v * 0.26})` : `rgba(240,228,200,${(v - 0.5) * 0.24})`; g.fillRect(x, y, 256, 128); if (r() < 0.06) { g.fillStyle = ['rgba(120,72,46,.34)', 'rgba(74,80,78,.4)'][r() < 0.5 ? 0 : 1]; g.fillRect(x + 20, y + 14, 110 + r() * 90, 70 + r() * 36); } }
+  for (let i = 0; i < 150; i++) { const x = r() * w, y = r() * h, l = 50 + r() * 200, k = g.createLinearGradient(0, y, 0, y + l); k.addColorStop(0, `rgba(${r() < 0.4 ? '108,58,30' : '34,26,20'},${0.1 + r() * 0.24})`); k.addColorStop(1, 'rgba(34,26,20,0)'); g.fillStyle = k; g.fillRect(x, y, 2 + r() * 9, l); }
+  grime(g, w, h, 70, r, '40,30,22', 0.25, 110); for (let y = 0; y < h; y += 128) { g.fillStyle = 'rgba(24,18,14,.75)'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(255,245,220,.22)'; g.fillRect(0, y + 3, w, 2); for (let x = 6; x < w; x += 12) { g.fillStyle = 'rgba(30,22,16,.5)'; g.fillRect(x, y + 9, 3, 3); g.fillRect(x, y - 9, 3, 3); } } for (let x = 0; x < w; x += 256) { g.fillStyle = 'rgba(24,18,14,.75)'; g.fillRect(x, 0, 3, h); g.fillStyle = 'rgba(255,245,220,.22)'; g.fillRect(x + 3, 0, 2, h); for (let y = 6; y < h; y += 12) { g.fillStyle = 'rgba(30,22,16,.5)'; g.fillRect(x + 9, y, 3, 3); g.fillRect(x - 9, y, 3, 3); } } }));
 
 /* ---- plane paint ---- */
 const COAT = {
@@ -107,7 +111,7 @@ export function coat(id, no, fine = false) {
     for (const y of [512, 640]) { for (let i = 1; i < 10; i++) p.line(W * (0.5 + i * 0.05), y, W * (0.5 + i * 0.05), y + 128); p.line(W / 2, y + 40, W, y + 40); } for (const x of [0.53, 0.94]) { g.fillStyle = band; g.fillRect(W * x, 512, 24, 128); }
     p.age(80); for (const x of [0.43, 0.57]) p.soot(W * x, 20, 230, 24, 0.42, true); for (const x of [0.3, 0.33, 0.67, 0.7]) p.soot(W * x, 4, 90, 9, 0.35, true);
     for (let i = 0; i < 120; i++) { const y = [42, 108, 187][i % 3] + (i % 2) * F; p.streak(r() * W, y, 0, 20 + r() * 50, 1 + r() * 3, 0.1 + r() * 0.2, r() < 0.3 ? '96,50,26' : undefined); }
-    for (const y of [0, F]) { p.chips(0, y, W, 7, 260, 1.1); p.chips(0, y + F - 7, W, 7, 110, 0.8); p.chips(0, y + 183, W, 8, 90, 0.7); } p.chips(W * 0.36, 30, W * 0.28, 150, 150); p.chips(0, 0, W, 768, 130, 0.8); p.chips(0, 512, W / 2, 20, 50); p.chips(W / 2, 512, W / 2, 9, 60); p.chips(W / 2, 640, W / 2, 9, 40);
+    for (const y of [0, F]) { p.chips(0, y, W, 11, 420, 1.2); p.chips(0, y + F - 7, W, 7, 110, 0.8); p.chips(0, y + 183, W, 8, 90, 0.7); } p.chips(W * 0.34, 20, W * 0.32, 170, 260, 1.15); p.chips(0, 0, W, 768, 130, 0.8); p.chips(0, 512, W / 2, 20, 50); p.chips(W / 2, 512, W / 2, 9, 60); p.chips(W / 2, 640, W / 2, 9, 40);
   });
   const out = { body, wing, swatch: [base, blot, band] }; made.set(key, out); return out;
 }

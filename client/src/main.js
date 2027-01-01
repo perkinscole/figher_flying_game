@@ -8,8 +8,9 @@ import { storms, weatherAt } from '../../shared/weather.js';
 import { makeSky, makeLight, setAir, air, SUN } from './look.js';
 import { survey, makeLand, makeSea, makeTrees } from './land.js';
 import { makeClouds, makeSmoke } from './puffs.js';
-import { makePlaces } from './places.js';
+import { makePlaces, loadScenery } from './places.js';
 import { buildPlane, loadPlanes } from './plane.js';
+import { setReach } from './models.js';
 import { Net, store } from './net.js';
 import { input, read, pressed } from './input.js';
 import { draw, drawMap, fit as fitHud, veiled } from './hud.js';
@@ -20,7 +21,7 @@ import { chatter } from './chatter.js';
 
 const $ = (s) => document.querySelector(s), ask = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, weak = touch || ask.has('low');
 const quality = weak ? { far: false, trees: 1900, treeFar: 1250, clouds: 38, wall: 90, shadow: 1024, dpr: 1.75 } : { far: true, trees: 5200, treeFar: 1900, clouds: 64, wall: 150, shadow: 2048, dpr: 2 };
-const models = loadPlanes(); models.catch(() => {});
+setReach(weak ? 0.65 : 1); const models = Promise.all([loadPlanes(), loadScenery()]); models.catch(() => {});
 await Promise.race([Promise.all(['700 20px', '600 20px', 'italic 800 20px'].map((f) => document.fonts.load(f + ' "Barlow Condensed"'))), new Promise((r) => setTimeout(r, 2500))]);
 
 await models;
