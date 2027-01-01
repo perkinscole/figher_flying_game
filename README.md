@@ -51,8 +51,19 @@ The arcade's entry for it has the id `planes`:
 
 - `shared/`: what the server and the browser must agree on. `world.js` is the island, `flight.js` how planes fly, `weather.js` the storms, `parts.js` the parts, their numbers and their costs
 - `server/room.js`: one sky: hits, loot, raids, pirates. `store.js` keeps progress
-- `client/src/main.js`: the game on the screen. `plane.js` builds planes from their parts, `paint.js` paints them, `land.js` is ground, sea and trees, `places.js` airfields and the airship, `puffs.js` clouds, storms and smoke, `hud.js` the dials and the map, `shop.js` the workshop
+- `client/src/main.js`: the game on the screen. `plane.js` puts planes together from the parts in `planes.glb`, `paint.js` paints them, `land.js` is ground, sea and trees, `places.js` airfields and the airship, `puffs.js` clouds, storms and smoke, `hud.js` the dials and the map, `shop.js` the workshop
 
 Each browser flies its own plane, so steering has no delay. The server checks that reports are possible, and decides hits and loot.
 
-Every model, picture and sound is made in code. Built with [three.js](https://threejs.org) (MIT) and [Barlow Condensed](https://github.com/jpt/barlow) (OFL).
+## The models
+
+The plane parts are modelled in Blender by a script, so they can be changed and made again:
+
+```sh
+pip install bpy             # Blender as a Python package, needs Python 3.13
+tools/models/build.sh       # writes client/src/planes.glb and mounts.json, in about 20 seconds
+```
+
+`tools/models/planes.py` has the parts, `kit.py` the shapes they are made of. Every engine and tail meets every body on the same two rings, so anything fits anything. Each part has a full model for close by and a light one for more than 130 metres away. The camouflage, numbers and wear are painted in the browser, so every plane can have its own.
+
+The other models, and every picture and sound, are made in code. Built with [three.js](https://threejs.org) (MIT) and [Barlow Condensed](https://github.com/jpt/barlow) (OFL).

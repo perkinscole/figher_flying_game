@@ -40,43 +40,75 @@ export function ribbed(w, h, base, ribs, dark = '40,30,24') {
 
 /* ---- plane paint ---- */
 const COAT = {
-  olive: ['#77744a', '#4f5235', '#dba648', '#96a09b', '#efe5c8'], navy: ['#42505e', '#2c3743', '#c9c1a8', '#7d8a92', '#ece4cf'], rust: ['#a0442c', '#70291d', '#d9cfb4', '#8b7f72', '#f0e6cc'],
+  olive: ['#726c48', '#4c4b33', '#dba648', '#7f867c', '#efe5c8'], navy: ['#3d4854', '#2a323b', '#c9c1a8', '#7d8a92', '#ece4cf'], rust: ['#934029', '#68291d', '#d9cfb4', '#8b7f72', '#f0e6cc'],
   sand: ['#bb9c6a', '#8f6c44', '#b8462c', '#a9b3ae', '#3a2f26'], bone: ['#d9d0b6', '#bdb196', '#cb4a2b', '#c2c2b4', '#2f3d48'], forest: ['#55683f', '#5f4a33', '#d6b75c', '#8c9891', '#efe5c8'], pirate: ['#39353a', '#5a211c', '#c33a26', '#4b4547', '#e9dcc4'],
 };
 const made = new Map();
-/** The body and wing pictures for a paint and a number. u runs nose to tail on the body, tip to tip on the wings. */
-export function coat(id, no) {
-  const key = id + no; if (made.has(key)) return made.get(key);
-  const [base, blot, band, under, ink] = COAT[id] || COAT.olive, r = rng(no * 7 + id.length);
-  const W = 1024, H = 512, bumps = { f: [], w: [] };
-  const camo = (g, x0, y0, w, h, n) => { g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip(); g.fillStyle = blot; g.globalAlpha = 0.92; for (let i = 0; i < n; i++) { const x = x0 + r() * w, y = y0 + r() * h, s = 30 + r() * 80; g.beginPath(); for (let a = 0; a <= 9; a++) { const k = a / 9 * 6.283, d = s * (0.55 + 0.45 * Math.sin(k * 2 + i) * r() + r() * 0.25); g[a ? 'lineTo' : 'moveTo'](x + Math.cos(k) * d * 1.5, y + Math.sin(k) * d * 0.8); } g.fill(); } g.restore(); };
-  const line = (g, list, x1, y1, x2, y2) => { g.strokeStyle = 'rgba(22,18,14,.62)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.strokeStyle = 'rgba(255,245,215,.17)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x1 + 1.5, y1 + 1.5); g.lineTo(x2 + 1.5, y2 + 1.5); g.stroke(); list.push([x1, y1, x2, y2]);
-    g.fillStyle = 'rgba(25,20,15,.5)'; const l = Math.hypot(x2 - x1, y2 - y1); for (let d = 5; d < l; d += 8) g.fillRect(x1 + (x2 - x1) * d / l + 3, y1 + (y2 - y1) * d / l + 3, 1.4, 1.4); };
-  const chips = (g, x, y, w, h, n) => { for (let i = 0; i < n; i++) { g.fillStyle = r() < 0.7 ? `rgba(206,203,190,${0.3 + r() * 0.6})` : 'rgba(92,48,28,.6)'; g.beginPath(); g.ellipse(x + r() * w, y + r() * h, 1 + r() * 4.5, 0.6 + r() * 2, r() * 3, 0, 6.3); g.fill(); } };
-  const badge = (g, x, y, s) => { g.save(); g.translate(x, y); g.fillStyle = ink; g.beginPath(); g.arc(0, 0, s, 0, 6.3); g.fill(); g.fillStyle = '#22303a'; g.beginPath(); g.arc(0, 0, s * 0.84, 0, 6.3); g.fill(); g.fillStyle = '#e0602f'; g.beginPath(); g.moveTo(0, -s * 0.66); g.lineTo(s * 0.62, s * 0.42); g.lineTo(0, s * 0.14); g.lineTo(-s * 0.62, s * 0.42); g.fill(); g.restore(); };
-  const label = (g, text, x, y, size, turn = 0, font = 700) => { g.save(); g.translate(x, y); g.rotate(turn); g.font = `${font} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = ink; g.globalAlpha = 0.9; g.fillText(text, 0, 0); g.restore(); };
-  // Body: the top of the plane is the middle of the picture, the belly is both edges.
-  const body = canvas(W, H, (g) => {
-    g.fillStyle = base; g.fillRect(0, 0, W, H); camo(g, 0, 0, W, H, 17);
-    for (const y of [0, H - 74]) { g.fillStyle = under; g.fillRect(0, y, W, 74); }
-    g.fillStyle = band; g.fillRect(W * 0.735, 0, 34, H); g.fillStyle = ink; g.globalAlpha = 0.75; g.fillRect(W * 0.735 - 7, 0, 5, H); g.fillRect(W * 0.735 + 36, 0, 5, H); g.globalAlpha = 1;
-    for (const x of [0.1, 0.2, 0.31, 0.43, 0.56, 0.69, 0.82, 0.92]) line(g, bumps.f, x * W, 0, x * W, H); for (const y of [74, 150, 205, 307, 362, 438]) line(g, bumps.f, 0, y, W, y);
-    for (const [y, t] of [[H * 0.73, 0], [H * 0.27, Math.PI]]) { label(g, `${'ABKR'[no % 4]}-${no}`, W * 0.64, y, 54, t); badge(g, W * 0.52, y, 25); label(g, 'LIL BRO MOTOR WORKS', W * 0.26, y + (t ? -2 : 2), 17, t, 600); g.strokeStyle = 'rgba(24,18,14,.6)'; g.lineWidth = 1.5; g.strokeRect(W * 0.35, y - 22, 46, 40); g.fillStyle = '#b3402a'; g.fillRect(W * 0.455, y - 4, 20, 9); }
-    for (const y of [H * 0.66, H * 0.34]) { for (let i = 0; i < 26; i++) { const x = W * (0.08 + i * 0.017), s = 12 + i * 0.9, k = g.createRadialGradient(x, y, 0, x, y, s); k.addColorStop(0, `rgba(16,12,10,${0.3 - i * 0.011})`); k.addColorStop(1, 'rgba(16,12,10,0)'); g.fillStyle = k; g.fillRect(x - s, y - s, s * 2, s * 2); } }
-    grime(g, W, H, 60, r, '28,20,12', 0.3, 70); grime(g, W, H, 24, r, '240,225,190', 0.16, 60); chips(g, 0, 0, W * 0.2, H, 90); chips(g, W * 0.3, 0, W * 0.5, H, 90);
+/** Where a place along the plane (z, nose is minus) falls in the body picture, 0 to 1. The models use the same rule. */
+const along = (z) => (z + 4.1) / 9.4;
+/**
+ * The body and wing pictures for a paint and a number. `fine` doubles the size, for the plane you fly.
+ * Body: nose at the left, tail at the right. The back is the middle, the belly is both edges.
+ * Wings: three strips. Upper side, under side (front edge at the top of each), then the fins (left half) and the flat tail (right half).
+ * Each comes with a second picture that says how rough (green) and how metallic (blue) the paint is.
+ */
+export function coat(id, no, fine = false) {
+  const key = id + no + fine; if (made.has(key)) return made.get(key);
+  const [base, blot, band, under, ink] = COAT[id] || COAT.olive, r = rng(no * 7 + id.length), K = fine ? 2 : 1, W = 1024, code = `${'ABKR'[no % 4]}-${no}`;
+  const sheet = (H, draw) => {
+    const c = canvas(W * K, H * K, (g) => g.scale(K, K)), f = canvas(W * K / 2, H * K / 2, (g) => { g.scale(K / 2, K / 2); g.fillStyle = 'rgb(0,148,46)'; g.fillRect(0, 0, W, H); }), b = canvas(W * K / 2, H * K / 2, (g) => { g.scale(K / 2, K / 2); g.fillStyle = '#808080'; g.fillRect(0, 0, W, H); });
+    const g = c.getContext('2d'), fin = f.getContext('2d'), bump = b.getContext('2d');
+    const line = (x1, y1, x2, y2, rivets = true) => {
+      const l = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / l, ny = (x2 - x1) / l; g.lineWidth = 1.1; g.strokeStyle = 'rgba(14,11,8,.78)'; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.lineWidth = 0.8; g.strokeStyle = 'rgba(255,246,220,.2)'; g.beginPath(); g.moveTo(x1 + 1, y1 + 1); g.lineTo(x2 + 1, y2 + 1); g.stroke();
+      bump.strokeStyle = '#181818'; bump.lineWidth = 2; bump.beginPath(); bump.moveTo(x1, y1); bump.lineTo(x2, y2); bump.stroke();
+      if (rivets) for (const q of [-4, 4]) for (let d = 3; d < l; d += 5.5) { const x = x1 + (x2 - x1) * d / l + nx * q, y = y1 + (y2 - y1) * d / l + ny * q; g.fillStyle = 'rgba(18,14,10,.42)'; g.fillRect(x - 0.5, y - 0.5, 1.2, 1.2); g.fillStyle = 'rgba(255,246,220,.16)'; g.fillRect(x - 0.7, y - 0.8, 0.7, 0.7); bump.fillStyle = '#d8d8d8'; bump.fillRect(x - 0.9, y - 0.9, 1.9, 1.9); }
+    };
+    /** Each sheet of metal has aged its own way. */
+    const panels = (xs, ys, a = 0.16) => { for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < ys.length; j++) { const k = r(), x = xs[i], y = ys[j], w = xs[i + 1] - x, h = ys[j + 1] - y; g.fillStyle = k < 0.5 ? `rgba(20,16,10,${k * a * 2})` : `rgba(240,226,180,${(k - 0.5) * a * 1.5})`; g.fillRect(x, y, w, h); const e = g.createLinearGradient(0, y, 0, y + h); e.addColorStop(0, 'rgba(18,13,8,.2)'); e.addColorStop(0.22, 'rgba(18,13,8,0)'); e.addColorStop(0.8, 'rgba(18,13,8,0)'); e.addColorStop(1, 'rgba(18,13,8,.24)'); g.fillStyle = e; g.fillRect(x, y, w, h); } };
+    const camo = (x0, y0, w, h, n) => { g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip(); g.fillStyle = blot; for (let i = 0; i < n; i++) { const x = x0 + r() * w, y = y0 + r() * h, s = 26 + r() * 62, p = r() * 9; g.beginPath(); for (let a = 0; a <= 24; a++) { const k = a / 24 * 6.283, d = s * (0.72 + 0.2 * Math.sin(k * 2 + p) + 0.14 * Math.sin(k * 3 + p * 2) + 0.07 * Math.sin(k * 7 + p)); g[a ? 'lineTo' : 'moveTo'](x + Math.cos(k) * d * 1.5, y + Math.sin(k) * d * 0.85); } g.globalAlpha = 0.9; g.fill(); } g.restore(); };
+    /** Paint knocked off: bright metal, with a dark rim of primer. */
+    const chips = (x, y, w, h, n, big = 1) => { let cx = 0, cy = 0; n *= 2; for (let i = 0; i < n; i++) { if (i % 7 === 0) { cx = x + r() * w; cy = y + r() * h; } const a = Math.min(x + w, Math.max(x, cx + (r() - 0.5) * 34)), b = Math.min(y + h, Math.max(y, cy + (r() - 0.5) * 16)), s = (0.5 + r() ** 4 * 3.6) * big, t = s * (0.35 + r() * 0.5), q = r() * 0.8 - 0.4, rust = r() < 0.2; const blob = (c, k) => { c.beginPath(); for (let m = 0; m < 7; m++) { const e = m / 7 * 6.283, v = 0.6 + ((m * 37 + i * 13) % 10) / 16; c.lineTo(a + Math.cos(e + q) * s * v * k, b + Math.sin(e) * t * v * k); } c.fill(); }; g.fillStyle = 'rgba(40,26,16,.55)'; blob(g, 1.35); g.fillStyle = rust ? 'rgba(112,62,34,.85)' : `rgba(196,190,174,${0.65 + r() * 0.35})`; blob(g, 1); fin.fillStyle = rust ? 'rgb(0,200,60)' : 'rgb(0,92,225)'; blob(fin, 1); } };
+    const streak = (x, y, dx, dy, w, a, tone = '20,14,9') => { const k = g.createLinearGradient(x, y, x + dx, y + dy); k.addColorStop(0, `rgba(${tone},${a})`); k.addColorStop(1, `rgba(${tone},0)`); g.fillStyle = k; if (dx) g.fillRect(Math.min(x, x + dx), y - w / 2, Math.abs(dx), w); else g.fillRect(x - w / 2, Math.min(y, y + dy), w, Math.abs(dy)); };
+    const soot = (x, y, l, s, a, down) => { for (let i = 0; i < 24; i++) { const t = i / 24, p = down ? [x + (r() - 0.5) * s * 0.3, y + t * l] : [x + t * l, y + (r() - 0.5) * s * 0.3], q = s * (0.5 + t * 0.7); for (const [c, v] of [[g, '12,9,7'], [fin, '0,235,0']]) { const k = c.createRadialGradient(...p, 0, ...p, q); k.addColorStop(0, `rgba(${v},${a * (1 - t) ** 1.3})`); k.addColorStop(1, `rgba(${v},0)`); c.fillStyle = k; c.fillRect(p[0] - q, p[1] - q, q * 2, q * 2); } } };
+    const text = (t, x, y, size, turn = 0, weight = 700, a = 0.92, col = ink) => { g.save(); g.translate(x, y); g.rotate(turn); g.font = `${weight} ${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.globalAlpha = a; g.fillText(t, 0, 0); g.restore(); };
+    /** Our own mark: a wrench with wings. */
+    const badge = (x, y, s, turn = 0) => { g.save(); g.translate(x, y); g.rotate(turn); g.fillStyle = ink; g.beginPath(); g.arc(0, 0, s, 0, 6.3); g.fill(); g.fillStyle = '#8f2d20'; g.beginPath(); g.arc(0, 0, s * 0.86, 0, 6.3); g.fill(); g.fillStyle = ink; g.fillRect(-s * 0.1, -s * 0.5, s * 0.2, s * 1.1); g.beginPath(); g.arc(0, -s * 0.5, s * 0.24, 0, 6.3); g.fill(); g.fillStyle = '#8f2d20'; g.fillRect(-s * 0.08, -s * 0.8, s * 0.16, s * 0.3); g.fillStyle = ink; for (const q of [-1, 1]) for (let i = 0; i < 3; i++) g.fillRect(q > 0 ? s * 0.18 : -s * (0.72 - i * 0.12), -s * 0.18 + i * s * 0.16, s * (0.54 - i * 0.12), s * 0.09); g.restore(); };
+    const stripe = (x, y, w, h, c = band) => { g.fillStyle = c; g.fillRect(x, y, w, h); g.fillStyle = ink; if (w < h) { g.fillRect(x - 5, y, 2.6, h); g.fillRect(x + w + 2.4, y, 2.6, h); } else { g.fillRect(x, y - 5, w, 2.6); g.fillRect(x, y + h + 2.4, w, 2.6); } };
+    const hatch = (x, y, w, h, c) => { if (c) { g.fillStyle = c; g.fillRect(x, y, w, h); } g.strokeStyle = 'rgba(14,11,8,.7)'; g.lineWidth = 1; g.strokeRect(x, y, w, h); bump.strokeStyle = '#202020'; bump.lineWidth = 1.6; bump.strokeRect(x, y, w, h); for (const [a, b] of [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3]]) { g.fillStyle = 'rgba(190,184,168,.8)'; g.fillRect(x + a, y + b, 1.3, 1.3); } };
+    const age = (n) => { grime(g, W, H, n, r, '34,24,14', 0.3, 70); grime(g, W, H, n * 0.7, r, '226,206,160', 0.2, 60); for (let i = 0; i < 5200; i++) { g.fillStyle = r() < 0.6 ? 'rgba(20,14,8,.1)' : 'rgba(250,240,210,.08)'; g.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r()); } };
+    draw({ g, fin, H, line, panels, camo, chips, streak, soot, text, badge, stripe, hatch, age });
+    const t = texture(c, { aniso: 8 }), q = texture(f, { srgb: false }), u = texture(b, { srgb: false, aniso: 4 }); for (const o of [t, q, u]) { o.flipY = false; o.wrapT = THREE.RepeatWrapping; }
+    return new THREE.MeshStandardMaterial({ map: t, roughnessMap: q, metalnessMap: q, bumpMap: u, bumpScale: fine ? 2.2 : 1.6, roughness: 1, metalness: 1, vertexColors: true });
+  };
+  const PI = Math.PI, body = sheet(512, (p) => {
+    const { g, H } = p, x = (z) => along(z) * W, xs = [-4.1, -3.45, -2.1, -1.68, -1, -0.3, 0.4, 1.1, 1.8, 2.45, 3.1, 3.75, 4.4, 5.3].map(x), ys = [0, 66, 118, 176, 256, 336, 394, 446, 512];
+    g.fillStyle = base; g.fillRect(0, 0, W, H); p.camo(0, 0, W, H, 16);
+    for (const q of [0, 1]) { g.fillStyle = under; g.beginPath(); g.moveTo(0, q * H); for (let i = 0; i <= 40; i++) g.lineTo(i * W / 40, q ? H - 84 - Math.sin(i * 0.9) * 5 : 84 + Math.sin(i * 0.9) * 5); g.lineTo(W, q * H); g.fill(); }
+    p.panels(xs, ys); p.stripe(x(2.62), 0, 36, H); g.fillStyle = band; g.fillRect(x(-3.86), 0, 0, H);
+    for (const [y, t] of [[H * 0.74, 0], [H * 0.26, PI]]) { const s = t ? -1 : 1; p.text(code, x(1.48), y - s * 2, 48, t); p.badge(x(0.58), y, 22, t); p.text('LIL BRO MOTOR WORKS', x(-0.95), y - s * 28, 14, t, 600, 0.75); p.hatch(x(0.1), y - s * 30 - 13, 34, 26, ''); p.hatch(x(-1.5), y + s * 22 - 10, 26, 18, '#8f2d20'); p.text('FUEL 80', x(-1.38), y + s * 22, 9, t, 600, 0.9); p.text('NO STEP', x(3.7), y - s * 44, 9, t, 600, 0.7); p.text('LIFT HERE', x(3.5), y + s * 34, 9, t, 600, 0.7); p.hatch(x(3.2), y - 12, 22, 24, ''); }
+    for (const a of xs.slice(1, -1)) p.line(a, 0, a, H); for (const y of ys.slice(1, -1)) p.line(0, y, W, y, y !== 256);
+    p.hatch(x(-0.6), 128, 40, 30, blot); p.hatch(x(-0.1), 360, 52, 24, 'rgba(110,46,32,.9)'); p.hatch(x(2.0), 420, 30, 20, 'rgba(160,158,140,.7)');
+    p.age(70); for (const y of [H * 0.655, H * 0.345]) p.soot(x(-2.2), y, 330, 26, 0.3);
+    for (let i = 0; i < 70; i++) { const k = xs[1 + Math.floor(r() * (xs.length - 2))], up = r() < 0.5; p.streak(k + r() * 30, up ? 160 - r() * 60 : 350 + r() * 60, 0, up ? -40 - r() * 50 : 40 + r() * 50, 1 + r() * 3, 0.1 + r() * 0.16, r() < 0.3 ? '92,48,24' : undefined); }
+    for (const a of xs.slice(1, -1)) p.chips(a - 5, 0, 10, H, 26, 0.7); p.chips(x(-4), 0, x(-1.7) - x(-4), H, 110, 0.9); p.chips(x(-1), 150, x(0.9) - x(-1), 212, 110); p.chips(0, 0, W, 60, 60); p.chips(0, H - 60, W, 60, 60);
   });
-  // Wings: upper side in the top half of the picture, under side in the bottom half. The front edge is at the top of each.
-  const wing = canvas(W, H, (g) => {
-    g.fillStyle = base; g.fillRect(0, 0, W, H / 2); camo(g, 0, 0, W, H / 2, 15); g.fillStyle = under; g.fillRect(0, H / 2, W, H / 2);
-    for (const x of [0.2, 0.74]) for (const y of [0, H / 2]) { g.fillStyle = band; g.fillRect(W * x, y, W * 0.06, H / 2); g.fillStyle = ink; g.globalAlpha = 0.8; g.fillRect(W * x - 7, y, 5, H / 2); g.fillRect(W * (x + 0.06) + 2, y, 5, H / 2); g.globalAlpha = 1; }
-    for (const y of [0, H / 2]) { for (let x = 0.045; x < 1; x += 0.0655) line(g, bumps.w, x * W, y, x * W, y + H / 2); for (const k of [0.17, 0.42, 0.74]) line(g, bumps.w, 0, y + k * H / 2, W, y + k * H / 2); }
-    label(g, String(no), W * 0.655, 104, 88); badge(g, W * 0.33, 104, 36); label(g, String(no), W * 0.33, H / 2 + 104, 84, Math.PI); badge(g, W * 0.68, H / 2 + 104, 34);
-    g.fillStyle = '#b3402a'; for (let i = 0; i < 6; i++) g.fillRect(W * (0.08 + r() * 0.84), 40 + r() * 170, 13, 9); g.fillStyle = 'rgba(190,190,175,.5)'; for (let i = 0; i < 7; i++) g.fillRect(W * (0.06 + r() * 0.86), 30 + r() * 180, 22, 16);
-    for (const x of [0.42, 0.58]) { const k = g.createLinearGradient(0, 0, 0, H / 2); k.addColorStop(0, 'rgba(16,12,10,.1)'); k.addColorStop(1, 'rgba(16,12,10,.6)'); g.fillStyle = k; g.fillRect(W * x - 24, 30, 48, H / 2 - 30); }
-    grime(g, W, H, 80, r, '28,20,12', 0.28, 60); grime(g, W, H, 30, r, '240,225,190', 0.15, 50); chips(g, 0, 0, W, 16, 190); chips(g, 0, H / 2, W, 14, 90); chips(g, W * 0.38, 0, W * 0.24, H / 2, 90);
+  const wing = sheet(768, (p) => {
+    const { g } = p, F = 256, xs = Array.from({ length: 17 }, (_, i) => i * W / 16);
+    g.fillStyle = base; g.fillRect(0, 0, W, F); p.camo(0, 0, W, F, 14); g.fillStyle = under; g.fillRect(0, F, W, F); g.fillStyle = base; g.fillRect(0, F * 2, W, F); p.camo(0, F * 2, W, F, 12);
+    for (const y of [0, F]) { p.panels(xs, [y, y + 42, y + 108, y + 187, y + F], 0.2); for (const x of [0.13, 0.81]) p.stripe(W * x, y, W * 0.06, F); }
+    p.panels(Array.from({ length: 13 }, (_, i) => i * W / 12), [512, 600, 680, 768]);
+    p.text(String(no), W * 0.71, 92, 84, 0); p.badge(W * 0.285, 96, 36); p.text(String(no), W * 0.285, F + 96, 80, PI); p.badge(W * 0.71, F + 92, 32, PI);
+    for (const y of [0, F]) { for (const x of xs.slice(1, -1)) p.line(x, y, x, y + F); for (const k of [42, 108]) p.line(0, y + k, W, y + k); for (const x of [0.345, 0.655]) p.line(W * x, y + 187, W * x, y + F, false); }
+    for (let i = 0; i < 9; i++) p.hatch(W * (0.06 + r() * 0.86), 20 + r() * 150, 16 + r() * 22, 12 + r() * 10, ['#8f2d20', 'rgba(150,152,128,.55)', blot, ''][i % 4]);
+    for (const x of [0.395, 0.58]) { g.strokeStyle = ink; g.globalAlpha = 0.5; g.setLineDash([6, 5]); g.lineWidth = 1.4; g.strokeRect(W * x, 30, 26, 150); g.setLineDash([]); g.globalAlpha = 1; } p.text('NO STEP', W * 0.9, 214, 11, 0, 600, 0.7); p.text('NO STEP', W * 0.1, 214, 11, 0, 600, 0.7);
+    // Fins: outer and inner face side by side, tip at the top. Then the flat tail
+    for (const x of [0.03, 0.28]) { g.fillStyle = band; g.fillRect(W * x - 24, 512, W * 0.22 + 28, 74); g.fillStyle = ink; g.fillRect(W * x - 24, 588, W * 0.22 + 28, 3); for (const y of [650, 712]) p.line(W * x - 24, y, W * (x + 0.22), y); for (let i = 0; i < 5; i++) p.line(W * (x + i * 0.05), 512, W * (x + i * 0.05), 768, i !== 2); }
+    p.text(String(no), W * 0.13, 634, 56); g.save(); g.translate(W * 0.38, 634); g.scale(-1, 1); p.text(String(no), 0, 0, 56); g.restore();
+    for (const y of [512, 640]) { for (let i = 1; i < 10; i++) p.line(W * (0.5 + i * 0.05), y, W * (0.5 + i * 0.05), y + 128); p.line(W / 2, y + 40, W, y + 40); } for (const x of [0.53, 0.94]) { g.fillStyle = band; g.fillRect(W * x, 512, 24, 128); }
+    p.age(80); for (const x of [0.43, 0.57]) p.soot(W * x, 20, 230, 24, 0.42, true); for (const x of [0.3, 0.33, 0.67, 0.7]) p.soot(W * x, 4, 90, 9, 0.35, true);
+    for (let i = 0; i < 120; i++) { const y = [42, 108, 187][i % 3] + (i % 2) * F; p.streak(r() * W, y, 0, 20 + r() * 50, 1 + r() * 3, 0.1 + r() * 0.2, r() < 0.3 ? '96,50,26' : undefined); }
+    for (const y of [0, F]) { p.chips(0, y, W, 7, 260, 1.1); p.chips(0, y + F - 7, W, 7, 110, 0.8); p.chips(0, y + 183, W, 8, 90, 0.7); } p.chips(W * 0.36, 30, W * 0.28, 150, 150); p.chips(0, 0, W, 768, 130, 0.8); p.chips(0, 512, W / 2, 20, 50); p.chips(W / 2, 512, W / 2, 9, 60); p.chips(W / 2, 640, W / 2, 9, 40);
   });
-  const bump = (list) => texture(canvas(W / 2, H / 2, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, W, H); g.scale(0.5, 0.5); g.strokeStyle = '#202020'; g.lineWidth = 3; for (const [a, b, c, d] of list) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); } }), { srgb: false });
-  const mat = (c, b) => new THREE.MeshStandardMaterial({ map: texture(c, { aniso: 8 }), bumpMap: bump(b), bumpScale: 1.4, roughness: 0.56, metalness: 0.28 });
-  const out = { body: mat(body, bumps.f), wing: mat(wing, bumps.w), swatch: [base, blot, band] }; made.set(key, out); return out;
+  const out = { body, wing, swatch: [base, blot, band] }; made.set(key, out); return out;
 }
 export const swatch = (id) => COAT[id];

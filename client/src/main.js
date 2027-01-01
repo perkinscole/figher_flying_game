@@ -9,7 +9,7 @@ import { makeSky, makeLight, setAir, air, SUN } from './look.js';
 import { survey, makeLand, makeSea, makeTrees } from './land.js';
 import { makeClouds, makeSmoke } from './puffs.js';
 import { makePlaces } from './places.js';
-import { buildPlane } from './plane.js';
+import { buildPlane, loadPlanes } from './plane.js';
 import { Net, store } from './net.js';
 import { input, read, pressed } from './input.js';
 import { draw, drawMap, fit as fitHud, veiled } from './hud.js';
@@ -18,8 +18,10 @@ import * as snd from './sound.js';
 
 const $ = (s) => document.querySelector(s), ask = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, weak = touch || ask.has('low');
 const quality = weak ? { far: false, trees: 1900, treeFar: 1250, clouds: 38, wall: 90, shadow: 1024, dpr: 1.75 } : { far: true, trees: 5200, treeFar: 1900, clouds: 64, wall: 150, shadow: 2048, dpr: 2 };
+const models = loadPlanes(); models.catch(() => {});
 await Promise.race([Promise.all(['700 20px', '600 20px', 'italic 800 20px'].map((f) => document.fonts.load(f + ' "Barlow Condensed"'))), new Promise((r) => setTimeout(r, 2500))]);
 
+await models;
 /* ---- the world ---- */
 const gl = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: !weak || devicePixelRatio < 2.5, powerPreference: 'high-performance' });
 gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.02; gl.shadowMap.enabled = true; let scale = Math.min(devicePixelRatio, quality.dpr);
@@ -85,7 +87,7 @@ const news = {
 };
 const hear = (m) => news[m.k]?.(m);
 function drop(m) { scene.remove(m.group); m.free(); }
-let worn = ''; function dress() { const pl = S.prof.planes[S.prof.at], k = JSON.stringify([pl.fit, pl.paint, pl.no]); st = statsOf(pl.fit, S.hold.length); S.max = st.hp; S.stall = st.stall; if (k !== worn || !model) { if (worn && shop.open) { snd.wrench(); for (let i = 0; i < 8; i++) smoke.add({ p: S.me.p.map((v, n) => v + (Math.random() - 0.5) * (n === 1 ? 2 : 8)), s: 1, grow: 3, c: [0.75, 0.7, 0.6], a: 0.35, life: 0.9 }); } worn = k; if (model) drop(model); model = buildPlane(pl.fit, pl.paint, pl.no); scene.add(model.group); } holdText(); }
+let worn = ''; function dress() { const pl = S.prof.planes[S.prof.at], k = JSON.stringify([pl.fit, pl.paint, pl.no]); st = statsOf(pl.fit, S.hold.length); S.max = st.hp; S.stall = st.stall; if (k !== worn || !model) { if (worn && shop.open) { snd.wrench(); for (let i = 0; i < 8; i++) smoke.add({ p: S.me.p.map((v, n) => v + (Math.random() - 0.5) * (n === 1 ? 2 : 8)), s: 1, grow: 3, c: [0.75, 0.7, 0.6], a: 0.35, life: 0.9 }); } worn = k; if (model) drop(model); model = buildPlane(pl.fit, pl.paint, pl.no, true); scene.add(model.group); } holdText(); }
 
 /* ---- things that go bang ---- */
 function explode(p, v) { const d = dist(p, cam.position.toArray()); snd.boom(clamp(1 - d / 2200, 0.05, 1)); if (d < 300) shake = 1; for (let i = 0; i < 16; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 7), v: v.map((q) => q * 0.35 + (Math.random() - 0.5) * 34), s: 3 + Math.random() * 4, grow: 9, c: [1, 0.72, 0.3], a: 0.95, life: 0.5 + Math.random() * 0.6, glow: 1, slow: 2.2 }); for (let i = 0; i < 24; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 8), v: v.map((q) => q * 0.3 + (Math.random() - 0.5) * 24), s: 4 + Math.random() * 3, grow: 6, c: [0.1, 0.085, 0.07], a: 0.8, life: 2.5 + Math.random() * 3, slow: 1.4, rise: 3 }); }
@@ -131,7 +133,7 @@ function frame(t) {
   // If the phone can't keep up, draw fewer pixels.
   slowT += real; if (++frames === 50) { const ms = slowT / 50 * 1000; if (ms > 26 && scale > 0.8 && !document.hidden) { scale = Math.max(0.8, scale * 0.86); size(); } frames = 0; slowT = 0; }
 }
-function idle(t) { if (!model) { const a = parking(BASES[5]); model = buildPlane({ ...STARTER, wings: 'crank' }, 'olive', 308); scene.add(model.group); put(model, a.p, newPlane(a.p, a.head).q); model.turn(0, true, 9); idle.at = new THREE.Vector3(...a.p); } const a = t / 9000 + 2.2, r = cam.aspect < 1 ? 27 : 23; cam.position.set(idle.at.x + Math.sin(a) * r, idle.at.y + 5.5, idle.at.z + Math.cos(a) * r); cam.lookAt(idle.at.x, idle.at.y + (cam.aspect < 1 ? 0.5 : 1.5), idle.at.z); }
+function idle(t) { if (!model) { const a = parking(BASES[5]); model = buildPlane({ ...STARTER, wings: 'crank' }, 'olive', 308, true); scene.add(model.group); put(model, a.p, newPlane(a.p, a.head).q); model.turn(0, true, 9); idle.at = new THREE.Vector3(...a.p); } const a = t / 9000 + 2.2, r = cam.aspect < 1 ? 27 : 23; cam.position.set(idle.at.x + Math.sin(a) * r, idle.at.y + 5.5, idle.at.z + Math.cos(a) * r); cam.lookAt(idle.at.x, idle.at.y + (cam.aspect < 1 ? 0.5 : 1.5), idle.at.z); }
 
 function play(dt, T, t) {
   const me = S.me, air1 = weatherAt(...me.p, T, S.storms); read(dt); const use = shop.open || S.dead ? { x: 0, y: 0 } : input;
