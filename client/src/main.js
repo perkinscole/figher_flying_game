@@ -54,7 +54,7 @@ const news = {
     for (const w of m.who) news.who(w); for (const c of m.crates) news.crate(c); news.put(m.put); $('#title').hidden = true; document.body.classList.remove('still'); shop.fresh(S.prof);
     toast('YOU HAVE ONE PLANE', 'AND A LONG LIST.'); if (parent !== window && ask.has('arcade')) parent.postMessage({ from: 'coles-arcade-game', say: 'room', code: m.code }, '*');
   },
-  full() { $('#status').textContent = 'That sky is full. Try again in a bit.'; $('#enter button').disabled = false; },
+  full() { joined = false; S.me = null; $('#title').hidden = false; document.body.classList.add('still'); $('#status').textContent = `${room ? `Sky ${room}` : 'That sky'} is full: 8 pilots are already flying. Try again in a bit.`; $('#enter button').textContent = 'TRY AGAIN'; $('#enter button').disabled = false; },
   who(m) {
     if (m.id === S.id) { if (S.me) dress(); return; } let f = folk.get(m.id); const same = f && f.key === JSON.stringify([m.fit, m.paint, m.no]);
     if (!f) folk.set(m.id, f = { snaps: [], hp: 100 }); if (!same) { if (f.model) drop(f.model); f.model = null; } Object.assign(f, m, { key: JSON.stringify([m.fit, m.paint, m.no]) }); if (m.fresh) note('PILOT', `${m.name} is here`);
@@ -199,7 +199,7 @@ $('#invite').onclick = async () => { const url = `${location.origin}${location.p
 pressed((c) => { if (!S.me) return; snd.wake(); if (c === 'KeyM') openMap(); if (c === 'Escape') for (const q of ['#map', '#menu']) close($(q)); if (c === 'Enter' && S.dead && !$('#dead').hidden) net.say({ k: 'again' }); });
 
 /* ---- coming in ---- */
-document.body.classList.add('still'); $('#hold').hidden = true; const room = /^[A-Z]{4}$/.test((ask.get('room') || '').toUpperCase()) ? ask.get('room').toUpperCase() : ''; $('#name').value = (ask.get('name') || store.get('name') || '').slice(0, 14); if (room) $('#status').textContent = `Joining sky ${room}`;
+document.body.classList.add('still'); if (ask.has('arcade')) { document.body.classList.add('arcade'); $('#invite').hidden = true; } $('#hold').hidden = true; const room = /^[A-Z]{4}$/.test((ask.get('room') || '').toUpperCase()) ? ask.get('room').toUpperCase() : ''; $('#name').value = (ask.get('name') || store.get('name') || '').slice(0, 14); if (room) $('#status').textContent = `Joining sky ${room}`;
 function enter() { const name = $('#name').value.trim() || 'Pilot'; store.set('name', name); $('#status').textContent = 'Calling the tower…'; $('#enter button').disabled = true; if (model) { drop(model); model = null; worn = ''; } net = new Net(name, room, hear, (why) => { if (joined) note('RADIO', why, 'bad'); else $('#status').textContent = why; }); }
 $('#enter').onsubmit = (e) => { e.preventDefault(); snd.wake(); enter(); }; addEventListener('pointerdown', () => snd.wake(), { capture: true });
 // Opened from the arcade, which has asked for the name already.

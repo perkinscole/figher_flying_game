@@ -35,11 +35,13 @@ Progress (parts, planes, what is in the depot) is one small file per player in `
 
 ## In the arcade
 
-`/?room=ABCD` opens the sky with that code, and any four letters work, so the arcade can pick the code (`preset`). With `arcade=1` and `name=`, the player goes straight in.
+`/?room=ABCD` opens the sky with that code, and any four letters work, so the arcade can pick the code (`preset`). With `arcade=1` and `name=`, the player goes straight in. The game has no voice chat of its own, and it leaves the bottom right corner free on computers for the arcade's Mute button. The cabinet picture is `art/planes.webp` (640 by 480).
+
+The arcade's entry for it has the id `planes`:
 
 ```js
 {
-  id: 'scrapwing', name: 'Scrapwing', url: 'https://…', seats: 8, preset: true,
+  id: 'planes', name: 'Scrapwing', url: 'https://scrapwing-production.up.railway.app', seats: 8, preset: true,
   blurb: 'Scrap wrecks, rob your friends’ airfields, and fly the loot home.',
   code: /^[A-Z]{4}$/, join: (c) => `/?room=${q(c)}`,
 },
