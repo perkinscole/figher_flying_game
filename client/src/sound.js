@@ -39,4 +39,6 @@ export const gun = (big, v = 1) => { burst(big ? 0.32 : 0.09, big ? 1500 : 3200,
 export const boom = (v) => { burst(1.7, 900, 0.95 * v, 'lowpass', 40); tone(90, 28, 0.9, 0.5 * v, 'sine'); };
 export const clank = () => { burst(0.07, 2600, 0.35, 'bandpass', 900); tone(310, 120, 0.08, 0.14); }; export const tick = () => tone(1300, 1000, 0.035, 0.12);
 export const loot = () => { tone(440, 445, 0.09, 0.14, 'triangle'); setTimeout(() => tone(660, 668, 0.16, 0.16, 'triangle'), 80); }; export const cash = () => tone(880, 1180, 0.08, 0.1, 'triangle');
+/** The stall and wheels-up horn: one beep. */
+export const horn = (v) => tone(430, 424, 0.11, 0.05 + v * 0.09);
 export const alarm = () => { for (let i = 0; i < 3; i++) setTimeout(() => tone(520, 760, 0.3, 0.16, 'sawtooth'), i * 380); }; export const thunder = () => { burst(3, 500, 0.8, 'lowpass', 35); }; export const thump = () => { burst(0.3, 300, 0.5); }; export const wrench = () => { for (let i = 0; i < 4; i++) setTimeout(() => burst(0.04, 3000, 0.2, 'bandpass', 2000), i * 55); };

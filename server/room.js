@@ -50,6 +50,7 @@ export class Room {
     if (m.k === 's') return this.moved(p, m);
     if (m.k === 'hit') return this.claimed(p, m);
     if (m.k === 'crash') { if (!p.dead) this.down(p, null); return; }
+    if (m.k === 'belly') { if (!p.dead && this.t - (p.belly ?? -9) > 5) { p.belly = this.t; this.hurt(p, p.st.hp * 0.3, null, 'belly'); } return; }
     if (m.k === 'again') { if (p.dead) { this.park(p); this.tell(p, { k: 'put', ...this.put(p) }); this.all({ k: 'who', ...this.card(p) }); } return; }
     if (m.k === 'say') { const text = String(m.text || '').slice(0, 80).trim(); if (text && this.t - (p.said || 0) > 1) { p.said = this.t; this.all({ k: 'say', id: p.id, name: p.name, text }); } return; }
     if (this.home(p)) this.shop(p, m);
@@ -62,7 +63,7 @@ export class Room {
     const ql = Math.hypot(d[3], d[4], d[5], d[6]); if (ql < 0.5) return;
     p.last = this.t; s.p = to; s.q = [d[3] / ql, d[4] / ql, d[5] / ql, d[6] / ql]; s.v = [clamp(d[7], -260, 260), clamp(d[8], -260, 260), clamp(d[9], -260, 260)]; s.spd = Math.hypot(...s.v);
     const f = d[11] | 0, g = ground(...to);
-    s.ground = !!(f & 1) && to[1] - g.h < 7; p.fire = !!(f & 2) && !s.ground; s.thr = clamp(d[10], 0, 1); p.brake = !!(f & 4);
+    s.ground = !!(f & 1) && to[1] - g.h < 7; p.fire = !!(f & 2) && !s.ground; s.thr = clamp(d[10], 0, 1); p.gear = !!(f & 4); p.air = !!(f & 8);
   }
   claimed(p, m) {
     const q = this.people.get(m.id) || this.bots.get(m.id); if (!q || q === p || q.dead || p.dead || p.s.ground || this.safe(q)) return;
@@ -141,7 +142,7 @@ export class Room {
       }
     }
     for (const [list, key, n] of [[this.sites, 'sites', 4], [this.camps, 'camps', 6]]) list.forEach((s, i) => { if (s.left < n && this.t > s.back) { s.left = n; this.all({ k: 'site', key, i, left: n }); } });
-    const row = (p) => [p.id, ...p.s.p.map((v) => +v.toFixed(2)), ...p.s.q.map((v) => +v.toFixed(4)), ...p.s.v.map((v) => +v.toFixed(1)), +p.s.thr.toFixed(2), (p.s.ground ? 1 : 0) | (p.fire ? 2 : 0) | (p.dead ? 4 : 0) | (p.brake ? 8 : 0), Math.round(Math.max(0, p.hp) / p.st.hp * 100)];
+    const row = (p) => [p.id, ...p.s.p.map((v) => +v.toFixed(2)), ...p.s.q.map((v) => +v.toFixed(4)), ...p.s.v.map((v) => +v.toFixed(1)), +p.s.thr.toFixed(2), (p.s.ground ? 1 : 0) | (p.fire ? 2 : 0) | (p.dead ? 4 : 0) | (p.gear ? 8 : 0) | (p.air ? 16 : 0), Math.round(Math.max(0, p.hp) / p.st.hp * 100)];
     this.all({ k: 't', t: +this.t.toFixed(3), p: [...this.people.values(), ...this.bots.values()].map(row), c: [...this.crates.values()].map((c) => [c.id, +c.p[1].toFixed(1)]) });
   }
   take(p, items, how) { p.hold.push(...items); this.refit(p); this.tell(p, { k: 'got', items, how, hold: p.hold }); }
@@ -199,7 +200,7 @@ export class Room {
       this.wait = 14; const c = pick(CAMPS), a = rand(0, 6.28), x = c.x + Math.cos(a) * 500, z = c.z + Math.sin(a) * 500, hard = Math.random() < 0.3;
       const fit = { ...STARTER, wings: pick(['plank', 'crank', 'scythe']), tail: pick(['rudder', 'fork', 'vee']), engine: hard ? 'kestrel' : 'pigeon', guns: hard ? 'quad50' : 'twin30' };
       const b = { id: ids++, bot: true, name: pick(PIRATES.filter((n) => ![...this.bots.values()].some((q) => q.name === n))), fit, paint: 'pirate', no: Math.floor(rand(10, 99)), camp: c, carry: [find(0.12), find(0.35)], fire: false, st: statsOf(fit), think: 0, skill: hard ? 0.34 : 0.2 };
-      b.st.turn *= 0.72; b.st.vmax *= 0.94; b.st.hp = hard ? 90 : 60; b.hp = b.st.hp; b.s = newPlane([x, Math.max(0, height(x, z)) + 260, z], rand(0, 6)); b.s.ground = false; b.s.spd = 70; b.s.v = forward(b.s).map((v) => v * 70);
+      b.st.turn *= 0.72; b.st.vmax *= 0.94; b.st.hp = hard ? 90 : 60; b.hp = b.st.hp; b.s = newPlane([x, Math.max(0, height(x, z)) + 260, z], rand(0, 6)); b.s.ground = false; b.s.gear = 0; b.s.spd = 70; b.s.v = forward(b.s).map((v) => v * 70);
       this.bots.set(b.id, b); this.all({ k: 'who', ...this.card(b) });
     }
     for (const b of [...this.bots.values()]) {
@@ -208,9 +209,10 @@ export class Room {
       let to = b.goal || [b.camp.x, b.camp.y + 250, b.camp.z]; const s = b.s; let d = 0;
       if (q) { d = dist(s.p, q.s.p); const lead = d / 700; to = q.s.p.map((v, i) => v + (q.s.v[i] - s.v[i] * 0.3) * lead); if (b.off > this.t) to = [s.p[0] + Math.cos(b.id) * 600, s.p[1] + 120, s.p[2] + Math.sin(b.id) * 600]; else if (d < 90) b.off = this.t + 3; }
       const l = qrot(qinv(s.q), [to[0] - s.p[0], to[1] - s.p[1], to[2] - s.p[2]]), yaw = Math.atan2(l[0], -l[2]), el = Math.atan2(l[1], Math.hypot(l[0], l[2]));
-      const input = { x: clamp(yaw * 2.2, -1, 1), y: clamp(el * 2.6, -1, 1), boost: !!q && d > 350, brake: false };
+      const input = { x: clamp(yaw * 2.2, -1, 1), y: clamp(el * 2.6, -1, 1), boost: !!q && d > 350, brake: false, gear: false };
       if (Math.abs(yaw) < 0.25) input.x *= 0.6;
       const f = forward(s); let low = 0; for (const a of [60, 180, 340]) low = Math.max(low, Math.max(0, height(s.p[0] + f[0] * a, s.p[2] + f[2] * a)) + 70 - s.p[1] - f[1] * a * 0.5); if (low > 0) { input.y = 1; input.x *= 0.15; }
+      if (s.warn > 0.3 && input.y > 0) input.y *= 1 - s.warn * 0.85; // a good pilot feels the shake and eases off
       const air = weatherAt(...s.p, this.t, this.sky); let end = null;
       for (let i = 0; i < 2 && !end; i++) end = fly(s, input, b.st, air, dt / 2);
       if (end) { this.down(b, this.t - (b.byAt ?? -99) < 9 ? b.by : null); continue; }

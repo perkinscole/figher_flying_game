@@ -8,7 +8,7 @@ import url from './planes.glb?url';
 
 const SIZE = 1.28, NEAR = 130;
 const M = {
-  works: works(), glow, glass: new THREE.MeshStandardMaterial({ color: '#8fa9ad', roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }),
+  plate: new THREE.MeshStandardMaterial({ color: '#8c3b24', roughness: 0.7, metalness: 0.4 }), works: works(), glow, glass: new THREE.MeshStandardMaterial({ color: '#8fa9ad', roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }),
   blur: new THREE.MeshBasicMaterial({ color: '#2b2722', transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false }), rim: new THREE.MeshBasicMaterial({ color: '#d99a1c', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
 };
 export const loadPlanes = () => loadModels(url);
@@ -30,6 +30,7 @@ const gear = (fit) => { const [y, z] = wingAt(fit.wings, 1.95), high = y + 1.3, 
 
 const disc = new THREE.CircleGeometry(1, 40), rim = new THREE.RingGeometry(0.9, 1, 40);
 
+const PLATE = new THREE.BoxGeometry(0.85, 0.05, 0.52);
 /** fine is for the plane you fly: sharper paint. */
 export function buildPlane(fit, paint, no, fine = false) {
   const mats = { ...M, ...coat(paint, no, fine) }, group = new THREE.Group(), key = KEY.map((k) => fit[k]).join(), { list, muzzles } = layout(fit), used = [], props = [];
@@ -37,9 +38,11 @@ export function buildPlane(fit, paint, no, fine = false) {
   group.add(two(key, list));
   for (const [name, z, way, r] of PROPS[fit.engine]) { const g = new THREE.Group(), still = two(name, [[name]]), blur = new THREE.Group(); for (const [s, m] of [[disc, M.blur], [rim, M.rim]]) { const q = new THREE.Mesh(s, m); q.scale.setScalar(r); blur.add(q); } blur.visible = false; g.position.z = z; g.add(still, blur); props.push({ g, still, blur, way }); group.add(g); }
   const wheels = new THREE.Group(), legs = gear(fit).map((l) => { const g = new THREE.Group(); g.position.set(l.s * 1.95, l.y, l.z); g.add(two(`gear${l.s}${fit.wings}`, [['gear.leg', { tall: l.leg, flip: l.s < 0 }], ['gear.wheel', { y: l.drop, flip: l.s < 0 }]])); wheels.add(g); return g; }); group.add(wheels);
+  // The air brake: a hinged plate above and below each wing. Opens from 0 (flat and hidden) to 1.
+  const brakes = new THREE.Group(), plates = []; for (const s of [-1, 1]) { const [y, z] = wingAt(fit.wings, 1.45); for (const u of [1, -1]) { const g = new THREE.Group(), m = new THREE.Mesh(PLATE, M.plate); m.position.z = 0.26; g.add(m); g.position.set(s * 1.45, y + u * 0.13, z + 0.75); brakes.add(g); plates.push({ g, u }); } } group.add(brakes);
   group.scale.setScalar(SIZE);
   return { group, wheels, muzzles, spin: 0, gear: 1,
-    /** power 0 to 1, whether the wheels are down */
-    turn(power, down, dt) { const v = power < 0.02 ? 0 : 8 + power * 50; this.spin += v * dt; for (const p of props) { p.g.rotation.z = this.spin * p.way; p.blur.visible = v > 20; p.still.visible = v < 42; } this.gear += ((down ? 1 : 0) - this.gear) * Math.min(1, dt * 3); wheels.visible = this.gear > 0.04; for (const l of legs) l.rotation.x = (1 - this.gear) * -1.5; },
+    /** power 0 to 1, how far the wheels are down 0 to 1, how far the air brake is open 0 to 1 */
+    turn(power, gear, dt, air = 0) { const v = power < 0.02 ? 0 : 8 + power * 50; this.spin += v * dt; for (const p of props) { p.g.rotation.z = this.spin * p.way; p.blur.visible = v > 20; p.still.visible = v < 42; } this.gear = +gear; brakes.visible = air > 0.02; for (const q of plates) q.g.rotation.x = -q.u * air * 1.15; wheels.visible = this.gear > 0.04; for (const l of legs) l.rotation.x = (1 - this.gear) * -1.5; },
     free() { used.forEach(release); used.length = 0; } };
 }

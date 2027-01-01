@@ -49,7 +49,7 @@ function look(air, stall, braking) {
   if (!up) { up = t; if (was.home) { call('takeoff'); if (t - anthem > 240) { anthem = t; music.play('takeoff'); } else if (music.name === 'runway') music.stop(2); } else if (music.name === 'runway') music.stop(2); was = {}; }
   const near = (q, d) => flat(p, [q.x, 0, q.z]) < d;
   if (turned('hurt', full < 0.5) && full >= 0.25) call('hurt'); if (turned('dying', full < 0.25)) call('dying'); if (turned('hot', S.jam)) call('hot');
-  if (turned('slow', me.spd < stall * 0.97 && S.alt > 60 && !braking)) call('stall'); if (turned('sea', Math.max(Math.abs(p[0]), Math.abs(p[2])) > WORLD)) call('sea');
+  if (turned('slow', me.stall > 0.4)) call('stall'); if (turned('sea', Math.max(Math.abs(p[0]), Math.abs(p[2])) > WORLD)) call('sea');
   for (const k of ['sand', 'rain']) { const s = S.storms.find((q) => q.type === k && q.power > 0.5), inside = air[k] > 0.45; if (turned(k + 'In', inside)) call(k + '.in'); if (turned(k, !!s && !inside && near(s, s.r + 1300))) call(k); }
   if (turned('back', near(S.home, 1500) && t - up > 40)) call('home.near'); if (turned('port', near(PORT, 1500) && S.course?.kind === 'port')) call('port');
   for (const o of S.others) { if (!o.bot || o.dead || o.veiled || o.ground || o.far > 900) continue; const f = forward(o), c = o.p.reduce((s, v, i) => s + (p[i] - v) * f[i], 0) / o.far; if (c > 0.93) { warn(o.p, o.name); break; } }
