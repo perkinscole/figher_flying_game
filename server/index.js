@@ -7,7 +7,7 @@ import { WebSocketServer } from 'ws';
 import { Room } from './room.js';
 import { saveAll } from './store.js';
 
-const DIST = fileURLToPath(new URL('../dist', import.meta.url)), TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json' };
+const DIST = fileURLToPath(new URL('../dist', import.meta.url)), TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.webp': 'image/webp', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', MAX_ROOMS = 60, rooms = new Map();
 const vite = process.argv.includes('--dev') ? await (await import('vite')).createServer({ configFile: fileURLToPath(new URL('../vite.config.js', import.meta.url)) }) : null;
 

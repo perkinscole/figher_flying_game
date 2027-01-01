@@ -20,6 +20,8 @@ import { input, read, pressed } from './input.js';
 import { draw, drawMap, fit as fitHud, veiled } from './hud.js';
 import { shop } from './shop.js';
 import * as snd from './sound.js';
+import { music } from './music.js';
+import { chatter } from './chatter.js';
 
 const $ = (s) => document.querySelector(s), ask = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, weak = touch || ask.has('low');
 const quality = weak ? { far: false, trees: 1900, treeFar: 1250, clouds: 38, wall: 90, shadow: 1024, dpr: 1.75, steps: 44, suns: 2, cloudSize: 0.3, mirror: 0.3, grains: 1100, veils: 60, leafy: 150, close: 130, rich: 0.42, grass: 14000, grassTiles: 2 } : { far: true, trees: 5200, treeFar: 1900, clouds: 64, wall: 150, shadow: 2048, dpr: 2, steps: 72, suns: 3, cloudSize: 0.4, mirror: 0.45, grains: 2800, veils: 130, leafy: 300, close: 420, rich: 1, grass: 52000, grassTiles: 3 };
@@ -55,6 +57,8 @@ const put = (m, p, q) => { m.group.position.set(...p); m.group.quaternion.set(..
 /* ---- words on the screen ---- */
 let toastT; function toast(small, big, ms = 2600) { const t = $('#toast'); t.children[0].textContent = small; t.children[1].textContent = big; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 function note(tag, text, kind = '') { const p = document.createElement('p'), b = document.createElement('b'), s = document.createElement('span'); p.className = kind; b.textContent = tag; s.textContent = text; p.append(b, s); const f = $('#feed'); f.append(p); while (f.children.length > 5) f.firstChild.remove(); setTimeout(() => { p.style.opacity = 0; setTimeout(() => p.remove(), 500); }, 4300); }
+/** A radio call, written out: one at a time. */
+function caption(who, words) { $('#feed .radio')?.remove(); note(who, words, 'radio'); }
 const nameOf = (i) => (i.k === 'part' ? PARTS[i.id].name : `${i.n} ${GOODS[i.k]}`);
 function holdText() { const n = S.hold.length, h = $('#hold'); h.hidden = !n; if (!n) return; const sum = {}, parts = S.hold.filter((i) => i.k === 'part').length; for (const i of S.hold) if (i.k !== 'part') sum[i.k] = (sum[i.k] || 0) + i.n; h.innerHTML = `HOLD ${n}/${st.cargo} · ${[...Object.entries(sum).map(([k, v]) => `${v} ${GOODS[k].toLowerCase()}`), parts ? `<em>${parts} part${parts > 1 ? 's' : ''}</em>` : ''].filter(Boolean).join(', ')}`; }
 
@@ -95,7 +99,7 @@ const news = {
   raid(m) { raidAt = performance.now(); const f = folk.get(m.id); if (f) f.thief = performance.now(); snd.alarm(); toast(`${m.by.toUpperCase()} IS AT YOUR AIRFIELD`, 'YOU’RE BEING ROBBED!', 3600); note('RAID', `${m.by} is taking your stuff`, 'bad'); },
   say(m) { note(m.name, m.text); }, no(m) { note('NO', m.why); },
 };
-const hear = (m) => news[m.k]?.(m);
+const hear = (m) => { news[m.k]?.(m); chatter.news(m); };
 function drop(m) { scene.remove(m.group); m.free(); }
 let worn = ''; function dress() { const pl = S.prof.planes[S.prof.at], k = JSON.stringify([pl.fit, pl.paint, pl.no]); st = statsOf(pl.fit, S.hold.length); S.max = st.hp; S.stall = st.stall; if (k !== worn || !model) { if (worn && shop.open) { snd.wrench(); for (let i = 0; i < 8; i++) smoke.add({ p: S.me.p.map((v, n) => v + (Math.random() - 0.5) * (n === 1 ? 2 : 8)), s: 1, grow: 3, c: [0.75, 0.7, 0.6], a: 0.35, life: 0.9 }); } worn = k; if (model) drop(model); model = buildPlane(pl.fit, pl.paint, pl.no, true); scene.add(model.group); } holdText(); }
 
@@ -134,7 +138,7 @@ let slow = 0, last = performance.now(), sent = 0, frames = 0, slowT = 0, tick = 
 function frame(t) {
   requestAnimationFrame(frame); const real = (t - last) / 1000; last = t; const dt = clamp(real, 0.001, 0.1); tick++;
   const T = joined ? now() : idle.pose?.t ?? t / 1000; S.storms = storms(T);
-  if (S.me) play(dt, T, t); else idle(t);
+  if (S.me) play(dt, T, t); else idle(t); chatter.tick();
   const w = S.me && !S.dead ? weatherAt(...S.me.p, T, S.storms) : weatherAt(...cam.position.toArray(), T, S.storms); setAir(scene, light, w, T, dt);
   tellStorms(S.storms, T); dust.update(w, S.me && !S.dead ? S.me.v : [0, 0, 0], dt); dust.devils(smoke, cam.position, T, dt); bullets(dt); if (tick % 2) for (const s of WRECKS) if (S.sites[s.id] && Math.random() < 0.13 && flat(cam.position.toArray(), [s.x, 0, s.z]) < 4200) smoke.add({ p: [s.x, s.y + 2, s.z], v: [0, 9, 0], s: 3, grow: 3.2, c: [0.16, 0.14, 0.13], a: 0.55, life: 9, slow: 0.12, rise: 0.6 });
   smoke.update(dt, w.wind); clouds.mesh.visible = plainSky; if (plainSky) clouds.update(cam, S.storms, T); land.update(cam.position, 3); places.update(cam.position); sea.position.set(cam.position.x, 0, cam.position.z);
@@ -156,6 +160,7 @@ function play(dt, T, t) {
   put(model, me.p, me.q); model.group.visible = !S.dead; model.turn(me.ground && me.spd < 1 && !use.boost ? 0.1 : 0.25 + me.thr * 0.75, me.ground || (use.brake && S.alt < 260), dt); trail(me, model, S.hp / S.max, air1, dt, use); if (!me.ground && !S.dead) dust.wake(smoke, me.p, me.v, me.q, dt);
   for (const c of crates.values()) { c.p[1] += (c.y - c.p[1]) * Math.min(1, dt * 6); c.mesh.position.y = c.p[1]; const up = c.p[1] > Math.max(0, ground(...c.p).h) + 2.5; c.mesh.userData.chute.forEach((o) => { o.visible = up; }); c.mesh.rotation.y += dt * 0.3; } S.crates = [...crates.values()];
   camera(dt, me); shake *= Math.exp(-4 * dt); const h = $('#hurt'); if (+h.style.opacity > 0.01) h.style.opacity *= Math.exp(-3 * dt);
+  if (tick % 10 === 0 && !S.dead) chatter.look(air1, st.stall, use.brake);
   if (tick % 10 === 0) { course(); const home = me.ground && me.spd < 3 && placeAt(...me.p) === S.home && !S.dead; $('#shopBtn').hidden = !home || shop.open; if (!home && shop.open) shop.hide(); if (!$('#map').hidden) drawMap($('#map canvas'), S, map); const j = $('#job'); j.hidden = !job; if (job) j.firstChild.textContent = { home: 'UNLOADING', port: 'SELLING', wreck: 'SCRAPPING', camp: 'ROBBING PIRATES', raid: 'STEALING' }[job.at];
     const storm = S.storms.find((s) => s.power > 0.5 && flat(me.p, [s.x, 0, s.z]) < s.r + 1300 && !air1[s.type]), k = storm ? storm.type + Math.floor(T / 200) : ''; if (k && k !== warned && !me.ground) { warned = k; toast(storm.type === 'sand' ? 'WEATHER WARNING' : 'DARK CLOUDS', storm.type === 'sand' ? 'SANDSTORM AHEAD.' : 'THUNDERSTORM AHEAD.'); } }
   if (job) $('#job .bar i').style.width = clamp((t - job.t) / job.need / 10, 0, 100) + '%';
@@ -216,17 +221,20 @@ let shopDrag = null; $('#pads').addEventListener('pointerdown', (e) => { snd.wak
 const openMap = () => { const m = $('#map'); m.hidden = !m.hidden; if (!m.hidden) drawMap($('#map canvas'), S, map); }; $('#mapBtn').onclick = openMap; $('#map .x').onclick = () => close($('#map'));
 $('#map canvas').onclick = (e) => { const r = e.target.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 * WORLD - WORLD, z = (e.clientY - r.top) / r.height * 2 * WORLD - WORLD, list = [...WRECKS, ...CAMPS, PORT, ...BASES.filter((b) => b === S.home || S.owner(b.id))].map((q) => [Math.hypot(q.x - x, q.z - z), q]).sort((a, b) => a[0] - b[0]), q = list[0]; if (q[0] > 800) return; picked = pin(q[1]); if (q[1].kind === 'base') picked.label = q[1] === S.home ? 'HOME' : S.owner(q[1].id).name.toUpperCase(); course(); drawMap(e.target, S, map); setTimeout(() => close($('#map')), 350); };
 input.invert = store.get('invert') !== '0'; // like a real stick: pull back to climb
-snd.setOn(store.get('sound') !== '0');
-const words = () => { $('#invert').textContent = `Stick up: ${input.invert ? 'nose down' : 'nose up'}`; $('#sound').textContent = `Sound: ${snd.sound.on ? 'on' : 'off'}`; $('#room').textContent = `SKY ${S.code}`; $('#crew').replaceChildren(...[{ name: 'You', kills: S.prof?.kills }, ...[...folk.values()].filter((f) => !f.bot)].map((f) => { const p = document.createElement('span'); p.textContent = f.kills === undefined ? f.name : `${f.name}: ${f.kills} shot down, ${S.prof.runs} hauls home`; return p; })); };
+snd.setOn(store.get('sound') !== '0'); music.set(store.get('music') !== '0'); chatter.set(store.get('radio') !== '0'); chatter.tune(S, caption);
+const words = () => { $('#invert').textContent = `Stick up: ${input.invert ? 'nose down' : 'nose up'}`; $('#sound').textContent = `Sound: ${snd.sound.on ? 'on' : 'off'}`; $('#music').textContent = $('#tune').textContent = `Music: ${music.on ? 'on' : 'off'}`; $('#radio').textContent = `Radio calls: ${chatter.on ? 'on' : 'off'}`; $('#room').textContent = `SKY ${S.code}`; $('#crew').replaceChildren(...[{ name: 'You', kills: S.prof?.kills }, ...[...folk.values()].filter((f) => !f.bot)].map((f) => { const p = document.createElement('span'); p.textContent = f.kills === undefined ? f.name : `${f.name}: ${f.kills} shot down, ${S.prof.runs} hauls home`; return p; })); };
 $('#menuBtn').onclick = () => { words(); $('#invite').textContent = 'Copy invite link'; $('#menu').hidden = false; }; $('#menu .x').onclick = () => close($('#menu')); $('#invert').onclick = () => { input.invert = !input.invert; store.set('invert', input.invert ? '1' : '0'); words(); }; $('#sound').onclick = () => { snd.setOn(!snd.sound.on); store.set('sound', snd.sound.on ? '1' : '0'); words(); };
+$('#music').onclick = $('#tune').onclick = () => { music.set(!music.on); store.set('music', music.on ? '1' : '0'); words(); }; $('#radio').onclick = () => { chatter.set(!chatter.on); store.set('radio', chatter.on ? '1' : '0'); words(); };
 $('#invite').onclick = async () => { const url = `${location.origin}${location.pathname}?room=${S.code}`; try { await navigator.clipboard.writeText(url); $('#invite').textContent = 'Copied. Send it to a friend'; } catch { $('#invite').textContent = url; } };
 pressed((c) => { if (!S.me) return; snd.wake(); if (c === 'KeyM') openMap(); if (c === 'Escape') for (const q of ['#map', '#menu']) close($(q)); if (c === 'Enter' && S.dead && !$('#dead').hidden) net.say({ k: 'again' }); });
 
 /* ---- coming in ---- */
 document.body.classList.add('still'); if (ask.has('arcade')) { document.body.classList.add('arcade'); $('#invite').hidden = true; } $('#hold').hidden = true; const room = /^[A-Z]{4}$/.test((ask.get('room') || '').toUpperCase()) ? ask.get('room').toUpperCase() : ''; $('#name').value = (ask.get('name') || store.get('name') || '').slice(0, 14); if (room) $('#status').textContent = `Joining sky ${room}`;
 function enter() { const name = $('#name').value.trim() || 'Pilot'; store.set('name', name); $('#status').textContent = 'Calling the tower…'; $('#enter button').disabled = true; if (model) { drop(model); model = null; worn = ''; } net = new Net(name, room, hear, (why) => { if (joined) note('RADIO', why, 'bad'); else $('#status').textContent = why; }); }
-$('#enter').onsubmit = (e) => { e.preventDefault(); snd.wake(); enter(); }; addEventListener('pointerdown', () => snd.wake(), { capture: true });
+$('#enter').onsubmit = (e) => { e.preventDefault(); snd.wake(); enter(); }; // Phones keep quiet until a tap, and not all of them count the same part of it.
+for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => snd.wake(), { capture: true });
+snd.wake(); music.play('title'); words();
 // Opened from the arcade, which has asked for the name already.
 if (ask.has('arcade') && ask.get('name')) enter();
 requestAnimationFrame(frame); document.documentElement.dataset.ready = '1';
-if (ask.has('debug')) window.game = { plants, land, tracks, /** Look from a chosen spot before joining, for pictures: { t, cam, look, plane, head } */ pose(q) { idle.pose = q; }, S, cam, scene, post: () => post, volumes: () => volumes, easier, setClock(t) { clock = t; clockAt = performance.now(); }, folk, crates, net: () => net, quality, gl, toWorld, SUN, now };
+if (ask.has('debug')) window.game = { chatter, music, deck: snd.deck, plants, land, tracks, /** Look from a chosen spot before joining, for pictures: { t, cam, look, plane, head } */ pose(q) { idle.pose = q; }, S, cam, scene, post: () => post, volumes: () => volumes, easier, setClock(t) { clock = t; clockAt = performance.now(); }, folk, crates, net: () => net, quality, gl, toWorld, SUN, now };

@@ -55,7 +55,7 @@ The arcade's entry for it has the id `planes`:
 
 - `shared/`: what the server and the browser must agree on. `world.js` is the island, `flight.js` how planes fly, `weather.js` the storms, `parts.js` the parts, their numbers and their costs
 - `server/room.js`: one sky: hits, loot, raids, pirates. `store.js` keeps progress
-- `client/src/main.js`: the game on the screen. `plane.js` puts planes together from the parts in `planes.glb`, `paint.js` paints them, `land.js` is ground and sea, `nature.js` what the ground is made of (earth, leaves, farm fields, the dirt tracks), `plants.js` trees, bushes, grass and rocks, `places.js` airfields and the airship, `sky.js` the clouds and storms you can fly through, `post.js` how a frame is put together (sea mirror, dark corners, clouds, glow, grading), `dust.js` sand, rain, dust devils and spray, `puffs.js` smoke and the light version of the clouds, `hud.js` the dials and the map, `shop.js` the workshop
+- `client/src/main.js`: the game on the screen. `plane.js` puts planes together from the parts in `planes.glb`, `paint.js` paints them, `land.js` is ground and sea, `nature.js` what the ground is made of (earth, leaves, farm fields, the dirt tracks), `plants.js` trees, bushes, grass and rocks, `places.js` airfields and the airship, `sky.js` the clouds and storms you can fly through, `post.js` how a frame is put together (sea mirror, dark corners, clouds, glow, grading), `dust.js` sand, rain, dust devils and spray, `puffs.js` smoke and the light version of the clouds, `hud.js` the dials and the map, `shop.js` the workshop, `sound.js` the noises
 
 Each browser flies its own plane, so steering has no delay. The server checks that reports are possible, and decides hits and loot.
 
@@ -70,4 +70,13 @@ tools/models/build.sh       # writes client/src/planes.glb and mounts.json, in a
 
 `tools/models/planes.py` has the parts, `kit.py` the shapes they are made of. Every engine and tail meets every body on the same two rings, so anything fits anything. Each part has a full model for close by and a light one for more than 130 metres away. The camouflage, numbers and wear are painted in the browser, so every plane can have its own.
 
-The other models, and every picture and sound, are made in code. Built with [three.js](https://threejs.org) (MIT) and [Barlow Condensed](https://github.com/jpt/barlow) (OFL).
+## Music and radio
+
+`client/src/music.js` plays the band: a theme for the title, a loop on the runway, and a march when you take off. `client/src/chatter.js` decides who says what on the radio, and `radio.js` lets one voice speak at a time: danger breaks in, news waits, small talk is dropped. Each can be turned off in the Menu, and every call is also written on the screen.
+
+- The music was written for this game in `tools/audio/music.py` and is played by the MuseScore General sound library (MIT; the Ubuntu package `musescore-general-soundfont-lossless`).
+- The words are in `client/src/audio/calls.json`. To change one, edit it there and run `tools/audio/radio.py`, naming the call. The voices are made by [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) (Apache 2.0); nobody was recorded. A new pirate, wreck or camp needs its calls too, and `npm test` says which are missing.
+
+## Made with
+
+The other models, every picture, and the engine, guns and thunder are made in code. Built with [three.js](https://threejs.org) (MIT) and [Barlow Condensed](https://github.com/jpt/barlow) (OFL).
