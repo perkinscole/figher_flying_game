@@ -21,7 +21,7 @@ Progress (parts, planes, what is in the depot) is one small file per player in `
 
 | | Phone | Computer |
 | --- | --- | --- |
-| Steer | Left thumb | WASD, arrows or the mouse |
+| Steer: pull down to climb, push up to dive (Menu can flip it) | Left thumb | WASD, arrows or the mouse |
 | Fire | FIRE | Space or left click |
 | Take off, go faster | BOOST | Shift |
 | Slow down, land, stop | BRAKE | B |
