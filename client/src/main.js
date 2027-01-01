@@ -13,8 +13,9 @@ import { makeClouds, makeSmoke } from './puffs.js';
 import { makeVolumes, tellStorms } from './sky.js';
 import { makePost } from './post.js';
 import { makeDust } from './dust.js';
-import { makePlaces } from './places.js';
+import { makePlaces, loadScenery } from './places.js';
 import { buildPlane, loadPlanes } from './plane.js';
+import { setReach } from './models.js';
 import { Net, store } from './net.js';
 import { input, read, pressed } from './input.js';
 import { draw, drawMap, fit as fitHud, veiled } from './hud.js';
@@ -25,7 +26,7 @@ import { chatter } from './chatter.js';
 
 const $ = (s) => document.querySelector(s), ask = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, weak = touch || ask.has('low');
 const quality = weak ? { far: false, trees: 1900, treeFar: 1250, clouds: 38, wall: 90, shadow: 1024, dpr: 1.75, steps: 44, suns: 2, cloudSize: 0.3, mirror: 0.3, grains: 1100, veils: 60, leafy: 150, close: 130, rich: 0.42, grass: 14000, grassTiles: 2 } : { far: true, trees: 5200, treeFar: 1900, clouds: 64, wall: 150, shadow: 2048, dpr: 2, steps: 72, suns: 3, cloudSize: 0.4, mirror: 0.45, grains: 2800, veils: 130, leafy: 300, close: 420, rich: 1, grass: 52000, grassTiles: 3 };
-const models = loadPlanes(); models.catch(() => {});
+setReach(weak ? 0.65 : 1); const models = Promise.all([loadPlanes(), loadScenery()]); models.catch(() => {});
 await Promise.race([Promise.all(['700 20px', '600 20px', 'italic 800 20px'].map((f) => document.fonts.load(f + ' "Barlow Condensed"'))), new Promise((r) => setTimeout(r, 2500))]);
 
 await models;

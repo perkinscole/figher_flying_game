@@ -88,6 +88,7 @@ export function solid(x, y, z) {
     const k = Math.sqrt(Math.max(0, 1 - (pz / 235) ** 2));
     if (Math.hypot(Math.abs(px) - 78, e + 14) < 40 * k) return true;
     if (Math.abs(px) < PORT.w + 8 && Math.abs(pz) < PORT.l && e > -16 && e < -7) return true;
+    if (Math.abs(px) < 12 && Math.abs(pz) < 46 && e > -29 && e < -7) return true; // the rooms under the deck
   }
   for (const s of SPOTS) {
     if (s.kind === 'wreck' || Math.abs(x - s.x) > 180 || Math.abs(z - s.z) > 180 || y - s.y > 30) continue;
