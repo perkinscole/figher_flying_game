@@ -1,5 +1,5 @@
 :root { --ink: #101a20; --plate: rgba(13, 22, 28, .84); --cream: #f3e9cd; --dim: #a9b0a6; --orange: #e0602f; --gold: #dba648; --green: #7fd39a; --safe-b: env(safe-area-inset-bottom, 0px); --safe-t: env(safe-area-inset-top, 0px); --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --dash: 124px; }
-* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+* { box-sizing: border-box; margin: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { height: 100%; overflow: hidden; background: var(--ink); color: var(--cream); font: 500 17px/1.25 "Barlow Condensed", sans-serif; letter-spacing: .02em; user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none; }
 button, input { font: inherit; color: inherit; letter-spacing: inherit; border: 0; background: none; }

@@ -24,6 +24,15 @@ const up = (e) => { if (e.pointerType === 'mouse') mouse.down = false; if (e.poi
 pads.addEventListener('pointerup', up); pads.addEventListener('pointercancel', up);
 addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; keys.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); rest(); held.clear(); mouse.down = false; document.querySelectorAll('.pad.on').forEach((b) => b.classList.remove('on')); });
+// iPhones zoom in on a double tap and ignore the page when it says not to. Cancelling the touch does stop it.
+const still = { passive: false };
+pads.addEventListener('touchstart', (e) => e.preventDefault(), still); // thumbs: pointer events still arrive
+let tapAt = 0; addEventListener('touchend', (e) => {
+  const quick = e.timeStamp - tapAt < 400; tapAt = e.timeStamp; if (!quick || !e.cancelable || e.target.closest('input, #pads')) return;
+  e.preventDefault(); const b = e.target.closest('button'), t = e.changedTouches[0]; // a cancelled touch makes no click, so a quick second press is passed on by hand
+  if (b && !b.disabled && b.contains(document.elementFromPoint(t.clientX, t.clientY))) b.click();
+}, still);
+addEventListener('touchmove', (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, still); addEventListener('dblclick', (e) => e.preventDefault());
 addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('gesturestart', (e) => e.preventDefault());
 
 const soft = (v) => { const a = Math.max(0, Math.abs(v) - 0.09) / 0.91; return Math.sign(v) * Math.pow(Math.min(1, a), 1.45); };
