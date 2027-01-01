@@ -20,7 +20,7 @@ THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogPos = mvPosition.xyz;\n#end
 THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying vec3 vFogPos; uniform float fogNear; uniform float fogFar;\n' + FOG + '\n#endif';
 THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n float fd = length(vFogPos); gl_FragColor.rgb = haze(gl_FragColor.rgb, (vec4(vFogPos / fd, 0.0) * viewMatrix).xyz, fd, fogColor, fogNear, fogFar);\n#endif';
 
-export const shared = { uFog: { value: new THREE.Color() }, uDens: { value: 0 }, uStorm: { value: 0 }, uTime: { value: 0 }, uSun: { value: SUN }, uFlash: { value: 0 } };
+export const shared = { uFog: { value: new THREE.Color() }, uDens: { value: 0 }, uStorm: { value: 0 }, uTime: { value: 0 }, uSun: { value: SUN }, uFlash: { value: 0 }, uSand: { value: new THREE.Vector4() }, uRain: { value: new THREE.Vector4() }, uSandTop: { value: 900 }, uWind: { value: new THREE.Vector3(3, 0, 26) } };
 const raw = (c) => new THREE.Color().copyLinearToSRGB(c); // screen values
 const clear = Object.fromEntries(Object.entries(CLEAR).map(([k, c]) => [k, raw(c)]));
 
@@ -57,4 +57,16 @@ export function setAir(scene, light, w, t, dt) {
   scene.fog.color.copySRGBToLinear(air.color); scene.fog.near = air.density; scene.fog.far = air.storm;
   light.sunLight.intensity = 3.5 * (1 - air.storm * 0.82) + air.flash * 2; light.fill.intensity = 1.1 - air.storm * 0.3;
   light.fill.color.set('#a9c6da').lerp(c.copySRGBToLinear(air.color), air.storm);
+}
+
+/** Sunlight coming through thin things: leaves, canvas, airship skin. amount 0 to 1, color is what the light picks up inside. */
+export function translucent(mat, amount = 0.6, color = '#ffd9a0') {
+  const before = mat.onBeforeCompile, key = mat.customProgramCacheKey(), uThin = { value: new THREE.Color(color).multiplyScalar(amount) };
+  mat.onBeforeCompile = function (sh, gl) { before?.call(this, sh, gl); sh.uniforms.uThin = uThin; sh.uniforms.uStormT = shared.uStorm;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uThin; uniform float uStormT;').replace('#include <opaque_fragment>', /* glsl */`
+      #ifdef USE_FOG
+      { vec3 sv = normalize((viewMatrix*vec4(${sun},0.0)).xyz), nn = normalize(vNormal); float through = pow(clamp(dot(normalize(vFogPos), sv), 0.0, 1.0), 3.0)*0.9 + max(-dot(nn, sv), 0.0)*0.4; outgoingLight += diffuseColor.rgb*uThin*through*2.6*(1.0 - uStormT*0.85); }
+      #endif
+      #include <opaque_fragment>`); };
+  mat.customProgramCacheKey = () => key + 'thin'; return mat;
 }

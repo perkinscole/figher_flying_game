@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { WORLD, BASES, CAMPS, WRECKS, height, desert, toLocal } from '../../shared/world.js';
 import { hash2, noise, smooth, clamp } from '../../shared/math.js';
 import { noiseTex } from './paint.js';
-import { shared, FOG } from './look.js';
+import { shared, FOG, translucent } from './look.js';
 
 const SIZE = 400, N = WORLD * 2 / SIZE, SPOTS = [...BASES, ...CAMPS, ...WRECKS];
 
@@ -36,9 +36,9 @@ function patch(cx, cz, s) {
 export const groundMaterial = () => {
   const m = new THREE.MeshLambertMaterial({ color: '#fff' });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.tN = { value: noiseTex() };
+    sh.uniforms.tN = { value: noiseTex() }; for (const k of ['uSand', 'uWind', 'uTime']) sh.uniforms[k] = shared[k];
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float dry; varying float vDry; varying vec3 vW; varying vec3 vUp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDry = dry; vW = position; vUp = normal;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tN; varying float vDry; varying vec3 vW; varying vec3 vUp;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tN; uniform vec4 uSand; uniform vec3 uWind; uniform float uTime; varying float vDry; varying vec3 vW; varying vec3 vUp;')
       .replace('#include <color_fragment>', /* glsl */`
         vec3 n1 = texture2D(tN, vW.xz / 23.0).rgb, n2 = texture2D(tN, vW.xz / 190.0 + 0.3).rgb, n3 = texture2D(tN, vW.xz / 1300.0).rgb, n0 = texture2D(tN, vW.xz / 4.3).rgb;
         float near = exp(-length(vFogPos) / 260.0), fine = mix(0.5, n0.g * 0.6 + n0.b * 0.4, near);
@@ -57,7 +57,10 @@ export const groundMaterial = () => {
         vec3 red = mix(dust, cliff, smoothstep(0.10, 0.24, tilt));
         vec3 g = mix(green, red, smoothstep(0.35, 0.65, vDry + (n2.r - 0.5) * 0.5));
         g = mix(vec3(0.50,0.40,0.26), g, smoothstep(2.5, 9.0, vW.y + (n1.r - 0.5) * 6.0)); // beach
-        diffuseColor.rgb = g * (0.40 + 1.20 * fine) * (0.86 + 0.28 * n2.g);`);
+        g *= (0.40 + 1.20 * fine) * (0.86 + 0.28 * n2.g);
+        // Sand snaking over the ground in front of a storm and under it
+        float gale = smoothstep(uSand.z * 1.45, uSand.z * 0.8, length(vW.xz - uSand.xy)) * uSand.w; if (gale > 0.01) { vec2 w = vW.xz - uWind.xz * uTime * 1.3; float a = texture2D(tN, w / vec2(36.0, 330.0) + n2.r * 0.25).r, b = texture2D(tN, w / vec2(13.0, 120.0) + 0.4).g; g = mix(g, vec3(0.62,0.40,0.22), smoothstep(0.50, 0.78, a * 0.62 + b * 0.42) * gale * 0.85); }
+        diffuseColor.rgb = g;`);
   };
   return m;
 };
@@ -79,17 +82,20 @@ export function makeLand(scene, quality) {
 export function makeSea(scene, map) {
   const px = new Uint8Array(map.n * map.n); for (let i = 0; i < px.length; i++) px[i] = clamp((map.h[i] + 60) * 3.2, 0, 255);
   const tH = new THREE.DataTexture(px, map.n, map.n, THREE.RedFormat); tH.magFilter = tH.minFilter = THREE.LinearFilter; tH.needsUpdate = true;
-  const m = new THREE.ShaderMaterial({ uniforms: { ...shared, tN: { value: noiseTex() }, tH: { value: tH } },
-    vertexShader: 'varying vec3 w; void main(){ w = (modelMatrix * vec4(position,1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w,1.0); }',
-    fragmentShader: `varying vec3 w; uniform vec3 uFog,uSun; uniform float uDens,uStorm,uTime; uniform sampler2D tN,tH; ${FOG}
+  const m = new THREE.ShaderMaterial({ uniforms: { ...shared, tN: { value: noiseTex() }, tH: { value: tH }, tMirror: { value: null }, uMirror: { value: new THREE.Matrix4() }, uMirrorOn: { value: 0 } },
+    vertexShader: 'varying vec3 w; varying vec4 mir; uniform mat4 uMirror; void main(){ vec4 p = modelMatrix * vec4(position,1.0); w = p.xyz; mir = uMirror * p; gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: `varying vec3 w; varying vec4 mir; uniform vec3 uFog,uSun; uniform float uDens,uStorm,uTime,uMirrorOn; uniform sampler2D tN,tH,tMirror; ${FOG}
+      float wave(vec2 p){ return texture2D(tN, p/61.0 + uTime*vec2(0.011,0.017)).r*1.5 + texture2D(tN, p/23.0 - uTime*vec2(0.027,0.010)).g*0.55 + texture2D(tN, p/170.0 + uTime*vec2(-0.004,0.006)).r*2.6; }
       void main(){ vec3 v = w - cameraPosition; float d = length(v); v /= d;
-        vec2 a = texture2D(tN, w.xz/61.0 + uTime*vec2(0.011,0.017)).rg - 0.5, b = texture2D(tN, w.xz/17.0 - uTime*vec2(0.031,0.012)).rg - 0.5, c = texture2D(tN, w.xz/410.0 + uTime*0.002).rg - 0.5;
-        float calm = exp(-d/1400.0); vec2 s = (a*0.55 + b*0.4*calm + c*0.35) * (1.0 + uStorm); vec3 n = normalize(vec3(s.x, 1.9, s.y));
-        float deep = texture2D(tH, w.xz/${(WORLD * 2).toFixed(1)} + 0.5).r, shore = smoothstep(0.35, 0.74, deep);
-        vec3 col = mix(vec3(0.045,0.205,0.33), vec3(0.19,0.49,0.50), shore*shore); col *= 0.82 + 0.5*(c.x + a.y*0.6) + 0.18; col = mix(col, uFog*0.42, uStorm*0.8);
-        float fr = 0.03 + 0.97*pow(1.0 - max(dot(-v, n), 0.0), 5.0); vec3 r = reflect(v, n); r.y = abs(r.y); vec3 sky = mix(uFog, vec3(0.31,0.56,0.71), smoothstep(0.0,0.5,r.y)*(1.0-uStorm));
-        col = mix(col, sky, fr*0.72); float g = max(dot(r, uSun), 0.0); col += vec3(1.0,0.85,0.62)*(pow(g, 220.0)*1.1 + pow(g, 22.0)*0.16)*(1.0-uStorm);
-        float foam = smoothstep(0.715, 0.75, deep + a.x*0.045 + b.y*0.03 + sin(uTime*0.7 + deep*160.0)*0.006); foam = max(foam, smoothstep(0.32,0.42,b.x+a.x)*calm*(0.25+uStorm*0.6)); col = mix(col, vec3(0.86,0.90,0.86)*(1.0-uStorm*0.4), foam*0.65);
+        float e = 0.55 + d*0.004, h = wave(w.xz), calm = exp(-d/1500.0); vec2 s = vec2(wave(w.xz + vec2(e,0.0)) - h, wave(w.xz + vec2(0.0,e)) - h)/e; vec2 fine = texture2D(tN, w.xz/7.3 + uTime*vec2(0.05,-0.04)).gb - 0.5; s = s*(1.0 + uStorm)*mix(0.55, 1.0, calm) + fine*0.16*exp(-d/260.0); vec3 n = normalize(vec3(-s.x, 1.0, -s.y));
+        vec2 c = texture2D(tN, w.xz/410.0 + uTime*0.002).rg - 0.5; float deep = texture2D(tH, w.xz/${(WORLD * 2).toFixed(1)} + 0.5).r, shore = smoothstep(0.35, 0.74, deep), crest = smoothstep(2.35, 3.15, h);
+        vec3 col = mix(vec3(0.030,0.150,0.265), vec3(0.16,0.46,0.47), shore*shore); col *= 0.94 + 0.5*c.x; col = mix(col, uFog*0.42, uStorm*0.8);
+        // Light that went into the wave and comes out again: strongest on crests, looking towards the sun
+        float back = pow(max(dot(normalize(v.xz), normalize(uSun.xz)), 0.0), 2.5); col += vec3(0.05,0.30,0.27)*(crest*(0.30 + 0.9*back) + back*0.10*max(1.0-abs(v.y)*1.5,0.0))*(1.0-uStorm*0.8)*mix(0.5,1.0,calm);
+        float fr = 0.025 + 0.975*pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 5.0); fr = min(fr, 0.80); vec3 r = reflect(v, n); r.y = abs(r.y); vec3 sky = mix(uFog, vec3(0.31,0.56,0.71), smoothstep(0.0,0.5,r.y)*(1.0-uStorm));
+        if (uMirrorOn > 0.5) { vec2 u = mir.xy/mir.w, o = vec2(n.x*0.5, abs(n.z)*0.35 + n.x*0.2)*mix(0.9, 0.35, calm)*(0.25+calm*0.35); vec3 a = texture2D(tMirror, clamp(u + o*0.5, 0.002, 0.998)).rgb + texture2D(tMirror, clamp(u + o + vec2(0.0,0.012), 0.002, 0.998)).rgb + texture2D(tMirror, clamp(u + o*0.2 - vec2(0.0,0.010), 0.002, 0.998)).rgb; sky = a/3.0; }
+        col = mix(col, sky, fr); float g = max(dot(r, uSun), 0.0); col += vec3(1.0,0.84,0.60)*(pow(g, 420.0)*1.6 + pow(g, 40.0)*0.20)*(1.0-uStorm);
+        float foam = smoothstep(0.700, 0.75, deep + (fine.x+c.y)*0.035 + (h-2.3)*0.02 + sin(uTime*0.7 + deep*160.0)*0.007)*(0.55+fine.y*1.2); foam = max(foam, smoothstep(0.80,1.15,crest + fine.x*0.9 - 0.25 + uStorm*0.3)*calm*(0.35+uStorm*0.6)); col = mix(col, vec3(0.88,0.92,0.88)*(1.0-uStorm*0.4), clamp(foam,0.0,1.0)*0.75); col = mix(col, vec3(0.66,0.56,0.41)*(1.0-uStorm*0.4), smoothstep(0.748, 0.765, deep)); // wet sand
         gl_FragColor = vec4(haze(col, v, d, uFog, uDens, uStorm), 1.0); }` });
   const sea = new THREE.Mesh(new THREE.CircleGeometry(16000, 48).rotateX(-Math.PI / 2), m); sea.frustumCulled = false; scene.add(sea); return sea;
 }
@@ -105,6 +111,7 @@ function crown(seed, parts, squash, detail) {
 export function makeTrees(scene, land, quality) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   mat.onBeforeCompile = (sh) => { sh.uniforms.tN = { value: noiseTex() }; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = position + instanceMatrix[3].xyz;'); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tN; varying vec3 vT;').replace('#include <color_fragment>', '#include <color_fragment>\nvec3 lf = texture2D(tN, vT.xy/5.5 + vT.z/9.0).rgb; diffuseColor.rgb *= 0.45 + 1.15*lf.g*lf.g*1.7;'); };
+  translucent(mat, 0.5, '#d9cf78'); // leaves let the sun through
   const MAX = quality.trees, kinds = [1, 0].flatMap((d) => [crown(1, [[0, 7.6, 0, 3.4], [2.5, 5.9, 0.8, 2.7], [-1.9, 6.2, -1.6, 2.8], [-0.6, 5.4, 2.2, 2.6]].slice(0, d ? 4 : 3), 0.9, d), crown(5, [[0, 9, 0, 2.5], [0.6, 5.8, 0.5, 3.1], [-0.8, 7, -0.5, 2.6]].slice(0, d ? 3 : 2), 1.2, d), crown(9, [[0, 1.2, 0, 1.9], [1.5, 0.8, 0.5, 1.2]], 0.7, d)]).map((g, i) => { const m = new THREE.InstancedMesh(g, mat, MAX); m.count = 0; m.frustumCulled = false; m.castShadow = i < 3 && quality.far; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3), 3); scene.add(m); return m; });
   const STEP = 17, grow = (c) => { const out = [[], [], []], n = Math.floor(SIZE / STEP);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -116,7 +123,7 @@ export function makeTrees(scene, land, quality) {
       out[k].push([Math.cos(a) * s, 0, -Math.sin(a) * s, 0, 0, s * (0.85 + tone * 0.4), 0, 0, Math.sin(a) * s, 0, Math.cos(a) * s, 0, x, y - 0.5, z, 1, ...co]);
     } return out; };
   let at = null, wait = [];
-  return { update(p) {
+  return { meshes: kinds, update(p) {
     if (wait.length) { const t = performance.now(); while (wait.length && performance.now() - t < 2.5) { const c = wait.pop(); c.trees ||= grow(c); } if (wait.length) return true;
       const near = [...land.cells.values()].map((c) => [Math.hypot(c.wx - at.x, c.wz - at.z), c]).filter((q) => q[0] < quality.treeFar && q[1].trees).sort((a, b) => a[0] - b[0]), n = [0, 0, 0, 0, 0, 0];
       for (const [d, c] of near) c.trees.forEach((l, q) => { const k = q + (d < 520 ? 0 : 3), m = kinds[k]; for (const t of l) { if (n[k] >= MAX) break; for (let i = 0; i < 16; i++) m.instanceMatrix.array[n[k] * 16 + i] = t[i]; m.instanceColor.array.set(t.slice(16), n[k] * 3); n[k]++; } });

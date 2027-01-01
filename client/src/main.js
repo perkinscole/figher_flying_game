@@ -8,6 +8,9 @@ import { storms, weatherAt } from '../../shared/weather.js';
 import { makeSky, makeLight, setAir, air, SUN } from './look.js';
 import { survey, makeLand, makeSea, makeTrees } from './land.js';
 import { makeClouds, makeSmoke } from './puffs.js';
+import { makeVolumes, tellStorms } from './sky.js';
+import { makePost } from './post.js';
+import { makeDust } from './dust.js';
 import { makePlaces } from './places.js';
 import { buildPlane } from './plane.js';
 import { Net, store } from './net.js';
@@ -17,22 +20,27 @@ import { shop } from './shop.js';
 import * as snd from './sound.js';
 
 const $ = (s) => document.querySelector(s), ask = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, weak = touch || ask.has('low');
-const quality = weak ? { far: false, trees: 1900, treeFar: 1250, clouds: 38, wall: 90, shadow: 1024, dpr: 1.75 } : { far: true, trees: 5200, treeFar: 1900, clouds: 64, wall: 150, shadow: 2048, dpr: 2 };
+const quality = weak ? { far: false, trees: 1900, treeFar: 1250, clouds: 38, wall: 90, shadow: 1024, dpr: 1.75, steps: 44, suns: 2, cloudSize: 0.3, mirror: 0.3, grains: 1100, veils: 60 } : { far: true, trees: 5200, treeFar: 1900, clouds: 64, wall: 150, shadow: 2048, dpr: 2, steps: 72, suns: 3, cloudSize: 0.4, mirror: 0.45, grains: 2800, veils: 130 };
 await Promise.race([Promise.all(['700 20px', '600 20px', 'italic 800 20px'].map((f) => document.fonts.load(f + ' "Barlow Condensed"'))), new Promise((r) => setTimeout(r, 2500))]);
 
 /* ---- the world ---- */
-const gl = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: !weak || devicePixelRatio < 2.5, powerPreference: 'high-performance' });
+// ?sky=plain is the light version: painted clouds and no mirror. Slow machines drop to it by themselves, and remember for two days.
+let plainSky = ask.get('sky') === 'plain' || Date.now() - store.get('plainSky') < 2 * 864e5;
+const gl = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: plainSky, powerPreference: 'high-performance' });
 gl.toneMapping = THREE.ACESFilmicToneMapping; gl.toneMappingExposure = 1.02; gl.shadowMap.enabled = true; let scale = Math.min(devicePixelRatio, quality.dpr);
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, 0.8, 22000); scene.fog = new THREE.Fog(0xffffff, 0, 0);
 scene.add(makeSky()); const light = makeLight(scene, quality.shadow); setAir(scene, light, { sand: 0, rain: 0 }, 0, 99);
 { const pm = new THREE.PMREMGenerator(gl), s = new THREE.Scene(); s.add(makeSky()); scene.environment = pm.fromScene(s).texture; scene.environmentIntensity = 0.6; pm.dispose(); }
-const map = survey(), land = makeLand(scene, quality), sea = makeSea(scene, map), trees = makeTrees(scene, land, quality), clouds = makeClouds(scene, quality), smoke = makeSmoke(scene, weak ? 380 : 700), places = makePlaces(scene);
-const size = () => { gl.setPixelRatio(scale); gl.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 68 : 56; cam.updateProjectionMatrix(); fitHud(); }; addEventListener('resize', size); size();
+const map = survey(), land = makeLand(scene, quality), sea = makeSea(scene, map), trees = makeTrees(scene, land, quality), clouds = makeClouds(scene, quality), smoke = makeSmoke(scene, weak ? 520 : 1000), places = makePlaces(scene);
+/* The full sky needs a graphics chip that can draw into fine-grained pictures. Nearly all can. */
+if (!gl.extensions.has('EXT_color_buffer_float') && !gl.extensions.has('EXT_color_buffer_half_float')) plainSky = true;
+let volumes, post; const size = () => { gl.setPixelRatio(scale); gl.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 68 : 56; cam.updateProjectionMatrix(); post?.fit(); fitHud(); }; addEventListener('resize', size);
 
 /** Bullets you can see, for everybody. */
-const SHOTS = 160, tracer = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 11), new THREE.MeshBasicMaterial({ color: '#ffd483', fog: false }), SHOTS), shots = []; tracer.frustumCulled = false; tracer.count = 0; scene.add(tracer);
-/** Rain or sand going past the glass. */
-const streaks = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ transparent: true, opacity: 0.35, fog: false })); { const r = rng(4), a = new Float32Array(420 * 6); for (let i = 0; i < 420; i++) a.set([r() * 60 - 30, r() * 44 - 22, r() * 60 - 30], i * 6); streaks.geometry.setAttribute('position', new THREE.BufferAttribute(a, 3)); streaks.frustumCulled = false; streaks.visible = false; scene.add(streaks); }
+const SHOTS = 160, tracer = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 11), new THREE.MeshBasicMaterial({ color: '#ffd483', fog: false }), SHOTS), shots = []; tracer.frustumCulled = false; tracer.count = 0;
+const front = new THREE.Scene(); front.fog = scene.fog; front.add(tracer, smoke.mesh); // drawn last, over the clouds
+const dust = makeDust(front, quality);
+if (!plainSky) { volumes = makeVolumes(gl, { steps: quality.steps, suns: quality.suns, size: quality.cloudSize }); post = makePost(gl, scene, front, volumes, sea, quality); } size();
 
 /* ---- who is here ---- */
 const S = { me: null, id: 0, prof: null, home: BASES[0], hold: [], hp: 100, max: 100, stall: 36, others: [], crates: [], sites: WRECKS.map(() => 4), camps: CAMPS.map(() => 6), storms: [], course: null, aim: [0, 0, 0], heat: 0, head: 0, alt: 0, owner: (i) => [...folk.values()].find((f) => f.base === i) };
@@ -88,7 +96,7 @@ function drop(m) { scene.remove(m.group); m.free(); }
 let worn = ''; function dress() { const pl = S.prof.planes[S.prof.at], k = JSON.stringify([pl.fit, pl.paint, pl.no]); st = statsOf(pl.fit, S.hold.length); S.max = st.hp; S.stall = st.stall; if (k !== worn || !model) { if (worn && shop.open) { snd.wrench(); for (let i = 0; i < 8; i++) smoke.add({ p: S.me.p.map((v, n) => v + (Math.random() - 0.5) * (n === 1 ? 2 : 8)), s: 1, grow: 3, c: [0.75, 0.7, 0.6], a: 0.35, life: 0.9 }); } worn = k; if (model) drop(model); model = buildPlane(pl.fit, pl.paint, pl.no); scene.add(model.group); } holdText(); }
 
 /* ---- things that go bang ---- */
-function explode(p, v) { const d = dist(p, cam.position.toArray()); snd.boom(clamp(1 - d / 2200, 0.05, 1)); if (d < 300) shake = 1; for (let i = 0; i < 16; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 7), v: v.map((q) => q * 0.35 + (Math.random() - 0.5) * 34), s: 3 + Math.random() * 4, grow: 9, c: [1, 0.72, 0.3], a: 0.95, life: 0.5 + Math.random() * 0.6, glow: 1, slow: 2.2 }); for (let i = 0; i < 24; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 8), v: v.map((q) => q * 0.3 + (Math.random() - 0.5) * 24), s: 4 + Math.random() * 3, grow: 6, c: [0.1, 0.085, 0.07], a: 0.8, life: 2.5 + Math.random() * 3, slow: 1.4, rise: 3 }); }
+function explode(p, v) { const d = dist(p, cam.position.toArray()); snd.boom(clamp(1 - d / 2200, 0.05, 1)); if (d < 300) shake = 1; for (let i = 0; i < 16; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 7), v: v.map((q) => q * 0.35 + (Math.random() - 0.5) * 34), s: 3 + Math.random() * 4, grow: 9, c: [1, 0.72, 0.3], a: 0.95, life: 0.5 + Math.random() * 0.6, glow: 1, slow: 2.2 }); for (let i = 0; i < 24; i++) smoke.add({ p: p.map((q) => q + (Math.random() - 0.5) * 8), v: v.map((q) => q * 0.3 + (Math.random() - 0.5) * 24), s: 4 + Math.random() * 3, grow: 6, c: [0.1, 0.085, 0.07], a: 0.8, life: 2.5 + Math.random() * 3, slow: 1.4, rise: 3 }); for (let i = 0; i < 26; i++) smoke.add({ p, v: v.map((q, n) => q * 0.4 + (Math.random() - (n === 1 ? 0.3 : 0.5)) * 90), s: 0.5 + Math.random() * 0.5, grow: 0.2, c: [1, 0.78, 0.38], a: 1, life: 0.9 + Math.random() * 1.1, glow: 1, slow: 0.5, rise: -24 }); }
 function shoot(dt, who, mine) {
   const muz = who.model?.muzzles || [[0, 0, -4]], m = muz[(who.barrel = ((who.barrel ?? -1) + 1)) % muz.length], from = qrot(who.q, m.map((v) => v * 1.28)).map((v, i) => v + who.p[i]); let dir = qrot(who.q, [0, 0, -1]);
   if (mine && S.lockAt) { const to = S.lockAt.map((v, i) => v - from[i]), l = Math.hypot(...to); dir = dir.map((v, i) => lerp(v, to[i] / l, 0.82)); }
@@ -118,20 +126,21 @@ function course() {
 const pin = (s) => ({ kind: s.kind, id: s.id, name: s.name, x: s.x, y: s.y, z: s.z, r: s.r, label: (s.name || '').toUpperCase() });
 
 /* ---- every frame ---- */
-let last = performance.now(), sent = 0, frames = 0, slowT = 0, tick = 0; const wasAir = { v: false };
+let slow = 0, last = performance.now(), sent = 0, frames = 0, slowT = 0, tick = 0; const wasAir = { v: false };
 function frame(t) {
   requestAnimationFrame(frame); const real = (t - last) / 1000; last = t; const dt = clamp(real, 0.001, 0.1); tick++;
-  const T = joined ? now() : t / 1000; S.storms = storms(T);
+  const T = joined ? now() : idle.pose?.t ?? t / 1000; S.storms = storms(T);
   if (S.me) play(dt, T, t); else idle(t);
   const w = S.me && !S.dead ? weatherAt(...S.me.p, T, S.storms) : weatherAt(...cam.position.toArray(), T, S.storms); setAir(scene, light, w, T, dt);
-  weather(w, dt); bullets(dt); if (tick % 2) for (const s of WRECKS) if (S.sites[s.id] && Math.random() < 0.13 && flat(cam.position.toArray(), [s.x, 0, s.z]) < 4200) smoke.add({ p: [s.x, s.y + 2, s.z], v: [0, 9, 0], s: 3, grow: 3.2, c: [0.16, 0.14, 0.13], a: 0.55, life: 9, slow: 0.12, rise: 0.6 });
-  smoke.update(dt, w.wind); clouds.update(cam, S.storms, T); land.update(cam.position, 3); trees.update(cam.position); places.update(cam.position); sea.position.set(cam.position.x, 0, cam.position.z);
+  tellStorms(S.storms, T); dust.update(w, S.me && !S.dead ? S.me.v : [0, 0, 0], dt); dust.devils(smoke, cam.position, T, dt); bullets(dt); if (tick % 2) for (const s of WRECKS) if (S.sites[s.id] && Math.random() < 0.13 && flat(cam.position.toArray(), [s.x, 0, s.z]) < 4200) smoke.add({ p: [s.x, s.y + 2, s.z], v: [0, 9, 0], s: 3, grow: 3.2, c: [0.16, 0.14, 0.13], a: 0.55, life: 9, slow: 0.12, rise: 0.6 });
+  smoke.update(dt, w.wind); clouds.mesh.visible = plainSky; if (plainSky) clouds.update(cam, S.storms, T); land.update(cam.position, 3); trees.update(cam.position); places.update(cam.position); sea.position.set(cam.position.x, 0, cam.position.z);
   light.follow(S.me ? new THREE.Vector3(...S.me.p) : cam.position, S.me && S.me.p[1] - ground(...S.me.p).h < 60 ? 75 : 34);
-  gl.render(scene, cam);
+  draw3d();
   // If the phone can't keep up, draw fewer pixels.
-  slowT += real; if (++frames === 50) { const ms = slowT / 50 * 1000; if (ms > 26 && scale > 0.8 && !document.hidden) { scale = Math.max(0.8, scale * 0.86); size(); } frames = 0; slowT = 0; }
+  // A steady 30 a second that two steps didn't change is a phone saving its battery, not a slow one. Leave it be.
+  slowT += Math.min(real, 0.12); if (++frames === 50) { const ms = slowT * 20; frames = slowT = 0; slow = ms > 26 && !document.hidden && !idle.pose ? slow + 1 : 0; if (t > 6000 && slow > 1 && !(eased > 1 && ms > 32.3 && ms < 34.5)) { easier(); slow = 0; } }
 }
-function idle(t) { if (!model) { const a = parking(BASES[5]); model = buildPlane({ ...STARTER, wings: 'crank' }, 'olive', 308); scene.add(model.group); put(model, a.p, newPlane(a.p, a.head).q); model.turn(0, true, 9); idle.at = new THREE.Vector3(...a.p); } const a = t / 9000 + 2.2, r = cam.aspect < 1 ? 27 : 23; cam.position.set(idle.at.x + Math.sin(a) * r, idle.at.y + 5.5, idle.at.z + Math.cos(a) * r); cam.lookAt(idle.at.x, idle.at.y + (cam.aspect < 1 ? 0.5 : 1.5), idle.at.z); }
+function idle(t) { if (!model) { const a = parking(BASES[5]); model = buildPlane({ ...STARTER, wings: 'crank' }, 'olive', 308); scene.add(model.group); put(model, a.p, newPlane(a.p, a.head).q); model.turn(0, true, 9); idle.at = new THREE.Vector3(...a.p); } if (idle.pose) { const q = idle.pose; cam.position.set(...q.cam); cam.lookAt(...q.look); model.group.visible = !!q.plane; if (q.plane) { put(model, q.plane, newPlane(q.plane, q.head || 0).q); model.turn(1, false, 1); } return; } const a = t / 9000 + 2.2, r = cam.aspect < 1 ? 27 : 23; cam.position.set(idle.at.x + Math.sin(a) * r, idle.at.y + 5.5, idle.at.z + Math.cos(a) * r); cam.lookAt(idle.at.x, idle.at.y + (cam.aspect < 1 ? 0.5 : 1.5), idle.at.z); }
 
 function play(dt, T, t) {
   const me = S.me, air1 = weatherAt(...me.p, T, S.storms); read(dt); const use = shop.open || S.dead ? { x: 0, y: 0 } : input;
@@ -139,7 +148,7 @@ function play(dt, T, t) {
     const edge = Math.max(Math.abs(me.p[0]), Math.abs(me.p[2])); if (edge > WORLD) { const k = (edge - WORLD) / 500; for (const i of [0, 2]) me.p[i] -= me.p[i] / edge * k * 120 * dt; if (T - busy > 6) { busy = T; note('SEA', 'Nothing out here. Turn back'); } } }
   S.head = headingOf(me.q); S.alt = me.p[1] - Math.max(0, ground(...me.p).h) - 2.3; S.blind = air1.sand > 0.5 || air1.rain > 0.6; const f = forward(me); S.aim = me.p.map((v, i) => v + f[i] * 620);
   others(dt, T); guns(dt, t);
-  put(model, me.p, me.q); model.group.visible = !S.dead; model.turn(me.ground && me.spd < 1 && !use.boost ? 0.1 : 0.25 + me.thr * 0.75, me.ground || (use.brake && S.alt < 260), dt); trail(me, model, S.hp / S.max, air1, dt, use);
+  put(model, me.p, me.q); model.group.visible = !S.dead; model.turn(me.ground && me.spd < 1 && !use.boost ? 0.1 : 0.25 + me.thr * 0.75, me.ground || (use.brake && S.alt < 260), dt); trail(me, model, S.hp / S.max, air1, dt, use); if (!me.ground && !S.dead) dust.wake(smoke, me.p, me.v, me.q, dt);
   for (const c of crates.values()) { c.p[1] += (c.y - c.p[1]) * Math.min(1, dt * 6); c.mesh.position.y = c.p[1]; const up = c.p[1] > Math.max(0, ground(...c.p).h) + 2.5; c.mesh.userData.chute.forEach((o) => { o.visible = up; }); c.mesh.rotation.y += dt * 0.3; } S.crates = [...crates.values()];
   camera(dt, me); shake *= Math.exp(-4 * dt); const h = $('#hurt'); if (+h.style.opacity > 0.01) h.style.opacity *= Math.exp(-3 * dt);
   if (tick % 10 === 0) { course(); const home = me.ground && me.spd < 3 && placeAt(...me.p) === S.home && !S.dead; $('#shopBtn').hidden = !home || shop.open; if (!home && shop.open) shop.hide(); if (!$('#map').hidden) drawMap($('#map canvas'), S, map); const j = $('#job'); j.hidden = !job; if (job) j.firstChild.textContent = { home: 'UNLOADING', port: 'SELLING', wreck: 'SCRAPPING', camp: 'ROBBING PIRATES', raid: 'STEALING' }[job.at];
@@ -152,7 +161,7 @@ function others(dt, T) {
   const me = S.me, at = T - 0.14; S.others = []; for (const f of folk.values()) {
     const s = f.snaps; if (!s.length) continue; let i = s.length - 1; while (i > 0 && s[i].t > at) i--; const a = s[i], b = s[i + 1]; if (b) { const k = clamp((at - a.t) / (b.t - a.t || 1), 0, 1); f.p = a.p.map((v, n) => lerp(v, b.p[n], k)); f.q = qslerp(a.q, b.q, k); f.v = b.v; } else { const k = clamp(at - a.t, 0, 0.35); f.p = a.p.map((v, n) => v + a.v[n] * k); f.q = a.q; f.v = a.v; }
     f.ground = !!(a.f & 1); f.far = dist(f.p, me.p); f.veiled = f.far > 350 && (veiled(f.p, T, S.storms) || S.blind); if (f.thief && performance.now() - f.thief > 90000) f.thief = 0;
-    if (f.far < 3800 && !f.dead) { if (!f.model) { f.model = buildPlane(f.fit, f.paint, f.no); scene.add(f.model.group); } f.model.group.visible = true; put(f.model, f.p, f.q); f.model.turn(f.ground && Math.hypot(...f.v) < 1 ? 0.1 : 0.3 + a.thr * 0.7, f.ground || a.f & 8, dt); trail(f, f.model, f.hp / 100, null, dt, {}); } else if (f.model) f.model.group.visible = false;
+    if (f.far < 3800 && !f.dead) { if (!f.model) { f.model = buildPlane(f.fit, f.paint, f.no); scene.add(f.model.group); } f.model.group.visible = true; put(f.model, f.p, f.q); f.model.turn(f.ground && Math.hypot(...f.v) < 1 ? 0.1 : 0.3 + a.thr * 0.7, f.ground || a.f & 8, dt); trail(f, f.model, f.hp / 100, null, dt, {}); if (!f.ground) dust.wake(smoke, f.p, f.v, f.q, dt); } else if (f.model) f.model.group.visible = false;
     if (a.f & 2 && !f.dead) { const g = statsOf(f.fit); f.big = g.big; f.cool = (f.cool || 0) - dt; if (f.cool <= 0) { f.cool = 1.6 / g.rate; shoot(dt, f, false); snd.gun(g.big, clamp(0.7 - f.far / 1100, 0, 0.6)); } }
     f.lead = null; if (!f.dead && !f.ground && f.far < 950) { const k = f.far / (st.big ? 620 : 760); f.lead = f.p.map((v, n) => v + (f.v[n] - me.v[n]) * k); } S.others.push(f);
   }
@@ -181,9 +190,18 @@ function camera(dt, me) {
   camP.copy(V).addScaledVector(fw, -(back + k * 3 + (input.boost ? 1.5 : 0))).addScaledVector(U, me.ground ? 6.2 : 6.4); const low = Math.max(0, ground(camP.x, camP.y, camP.z).h) + 1.6; if (camP.y < low) camP.y = low; cam.position.copy(camP); if (shake > 0.01) cam.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake * 1.1));
   cam.up.copy(U); cam.lookAt(V.addScaledVector(fw, 60).addScaledVector(U, cam.aspect < 1 ? -4 : innerHeight < 480 ? -6 : 1)); cam.up.set(0, 1, 0); cam.updateMatrixWorld();
 }
-function weather(w, dt) {
-  const k = Math.max(w.sand, w.rain); streaks.visible = k > 0.2 && !!S.me; if (!streaks.visible) return; const a = streaks.geometry.attributes.position, p = a.array, me = S.me, v = [-me.v[0] + w.wind[0], (w.rain > w.sand ? -38 : -3) - me.v[1], -me.v[2] + w.wind[2]], l = 0.022, B = [30, 22, 30];
-  for (let i = 0; i < p.length; i += 6) for (let c = 0; c < 3; c++) { let x = p[i + c] + v[c] * dt; const b = B[c]; x = ((x + b) % (2 * b) + 2 * b) % (2 * b) - b; p[i + c] = x; p[i + 3 + c] = x + v[c] * l; } a.needsUpdate = true; streaks.position.copy(cam.position); streaks.material.color.set(w.sand > w.rain ? '#e8c48c' : '#c8d8e0'); streaks.material.opacity = 0.34 * k;
+/** Is there sea in front of the camera? */
+const look = new THREE.Vector3(); function seaInView() { const c = cam.position; for (const y of [-0.95, -0.6, -0.25, 0.1, 0.5]) for (const x of [-0.9, 0, 0.9]) { look.set(x, y, 0.5).unproject(cam).sub(c).normalize(); if (look.y > -0.004) continue; const d = -c.y / look.y; if (d > 9000) continue; const px = Math.floor((c.x + look.x * d + WORLD) / WORLD / 2 * map.n), pz = Math.floor((c.z + look.z * d + WORLD) / WORLD / 2 * map.n); if (px < 0 || pz < 0 || px >= map.n || pz >= map.n || map.h[pz * map.n + px] < 1) return true; } return false; }
+let wet = false; const buf = new THREE.Vector2();
+function draw3d() {
+  const u = smoke.mesh.material.uniforms; gl.getDrawingBufferSize(buf); u.uView.value.copy(buf); u.uSoft.value = post ? 1 : 0;
+  if (!post) { gl.setRenderTarget(null); gl.render(scene, cam); gl.autoClear = false; gl.render(front, cam); gl.autoClear = true; return; }
+  Object.assign(u.tDepth, post.uniforms.tDepth); u.tCol = post.uniforms.tCol; u.tFar = post.uniforms.tFar; const e = cam.projectionMatrix.elements; u.uClip.value.set(e[10], e[14]);
+  if (tick % 5 === 0) { cam.updateMatrixWorld(); wet = seaInView() && air.density < 0.003; } post.render(cam, wet, weak ? trees.meshes : []);
+}
+/** One step lighter: a coarser sky, fewer pixels, no mirror, and in the end the painted sky. */
+let eased = 0; function easier() {
+  if (volumes && eased === 0) { volumes.size *= 0.75; volumes.steps = Math.round(quality.steps * 0.72); } else if (scale > 1.05) { scale = Math.max(1, scale * 0.84); } else if (post && post.mirrorSize) { post.mirrorSize = 0; } else if (post) { post = volumes = null; plainSky = true; store.set('plainSky', Date.now()); sea.material.uniforms.uMirrorOn.value = 0; } else if (scale > 0.8) { scale = Math.max(0.8, scale * 0.86); } else return; eased++; size();
 }
 
 /* ---- buttons ---- */
@@ -205,4 +223,4 @@ $('#enter').onsubmit = (e) => { e.preventDefault(); snd.wake(); enter(); }; addE
 // Opened from the arcade, which has asked for the name already.
 if (ask.has('arcade') && ask.get('name')) enter();
 requestAnimationFrame(frame); document.documentElement.dataset.ready = '1';
-if (ask.has('debug')) window.game = { S, cam, folk, crates, net: () => net, quality, gl, toWorld, SUN, now };
+if (ask.has('debug')) window.game = { /** Look from a chosen spot before joining, for pictures: { t, cam, look, plane, head } */ pose(q) { idle.pose = q; }, S, cam, scene, post: () => post, volumes: () => volumes, easier, setClock(t) { clock = t; clockAt = performance.now(); }, folk, crates, net: () => net, quality, gl, toWorld, SUN, now };
