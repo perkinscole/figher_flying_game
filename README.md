@@ -1,0 +1,56 @@
+# Scrapwing (working title)
+
+A dieselpunk game about flying out, scrapping wrecks, robbing other people's airfields and getting home with the loot. Online, up to eight pilots in one sky, made for phones first. Part of the [Lil Bro Games Arcade](https://github.com/perkinscole/coles_menagerie-).
+
+## Run it
+
+Needs Node 20 or newer.
+
+```sh
+npm install
+npm run dev                  # http://localhost:3000, for working on it
+npm test                     # flying, looting, raiding, fighting
+npm run build && npm start   # as it runs online. PORT sets the port
+```
+
+Any Node host works: build with `npm run build`, start with `npm start`, check `/healthz`. Run a single copy, because the skies are kept in memory.
+
+Progress (parts, planes, what is in the depot) is one small file per player in `DATA_DIR`, `./data` if that isn't set. **Put `DATA_DIR` on a disk that lasts**, such as a Railway volume, or everybody starts over at each deploy.
+
+## How to play
+
+| | Phone | Computer |
+| --- | --- | --- |
+| Steer | Left thumb | WASD, arrows or the mouse |
+| Fire | FIRE | Space or left click |
+| Take off, go faster | BOOST | Shift |
+| Slow down, land, stop | BRAKE | B |
+
+- **Scrap:** land beside a wreck and stand still while the crew loads.
+- **Raid:** land at a pirate camp, or at another player's airfield while they are out, and roll up to the crates. When they're parked at home, the gate is shut. They get an alarm when you start.
+- **Get home:** stop at your own airfield to bank the hold. The Meridian, the big airship, also takes it, but keeps a fifth.
+- **Get shot down:** you lose the hold and one of your good parts. Both lie where you fell.
+- **Workshop:** at home. Swap engine, wings, tail, guns and body, paint the plane, build more planes, and buy flak guns.
+- **Weather:** sandstorms cross the desert and thunderstorms cross the green side. Inside, you can't see far, the wind shoves you, and no radar finds you. Sand wears down the hull, and lightning strikes.
+
+## In the arcade
+
+`/?room=ABCD` opens the sky with that code, and any four letters work, so the arcade can pick the code (`preset`). With `arcade=1` and `name=`, the player goes straight in.
+
+```js
+{
+  id: 'scrapwing', name: 'Scrapwing', url: 'https://…', seats: 8, preset: true,
+  blurb: 'Scrap wrecks, rob your friends’ airfields, and fly the loot home.',
+  code: /^[A-Z]{4}$/, join: (c) => `/?room=${q(c)}`,
+},
+```
+
+## Where things are
+
+- `shared/`: what the server and the browser must agree on. `world.js` is the island, `flight.js` how planes fly, `weather.js` the storms, `parts.js` the parts, their numbers and their costs
+- `server/room.js`: one sky: hits, loot, raids, pirates. `store.js` keeps progress
+- `client/src/main.js`: the game on the screen. `plane.js` builds planes from their parts, `paint.js` paints them, `land.js` is ground, sea and trees, `places.js` airfields and the airship, `puffs.js` clouds, storms and smoke, `hud.js` the dials and the map, `shop.js` the workshop
+
+Each browser flies its own plane, so steering has no delay. The server checks that reports are possible, and decides hits and loot.
+
+Every model, picture and sound is made in code. Built with [three.js](https://threejs.org) (MIT) and [Barlow Condensed](https://github.com/jpt/barlow) (OFL).

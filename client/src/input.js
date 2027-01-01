@@ -1,0 +1,37 @@
+// Thumbs, keys and mouse, all turned into the same few wishes.
+import { clamp } from '../../shared/math.js';
+const $ = (s) => document.querySelector(s);
+export const input = { x: 0, y: 0, fire: false, boost: false, brake: false, invert: false };
+const keys = new Set(), held = new Map(), stick = { id: null, x: 0, y: 0 }, mouse = { x: 0, y: 0, used: false, down: false };
+const pads = $('#pads'), ring = $('#stick'), nub = ring.firstElementChild, REACH = 52;
+
+function rest() { stick.id = null; stick.x = stick.y = 0; ring.style.left = ring.style.top = ''; nub.style.transform = ''; }
+pads.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (e.pointerType === 'mouse') { const b = e.target.closest('.pad'); if (b) { held.set(e.pointerId, b.id); b.classList.add('on'); } else mouse.down = true; pads.setPointerCapture(e.pointerId); return; }
+  document.body.classList.remove('mouse'); mouse.used = false;
+  const b = e.target.closest('.pad'); pads.setPointerCapture(e.pointerId);
+  if (b) { held.set(e.pointerId, b.id); b.classList.add('on'); navigator.vibrate?.(8); }
+  else if (stick.id === null && e.clientX < innerWidth * 0.55) { stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; }
+});
+pads.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse') { mouse.x = e.clientX / innerWidth * 2 - 1; mouse.y = 1 - e.clientY / innerHeight * 2; if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) { mouse.used = true; document.body.classList.add('mouse'); } return; }
+  if (e.pointerId !== stick.id) return;
+  let dx = e.clientX - stick.ox, dy = e.clientY - stick.oy; const l = Math.hypot(dx, dy); if (l > REACH) { dx *= REACH / l; dy *= REACH / l; }
+  stick.x = dx / REACH; stick.y = -dy / REACH; nub.style.transform = `translate(${dx}px,${dy}px)`;
+});
+const up = (e) => { if (e.pointerType === 'mouse') mouse.down = false; if (e.pointerId === stick.id) rest(); const b = held.get(e.pointerId); if (b) { held.delete(e.pointerId); if (![...held.values()].includes(b)) $('#' + b).classList.remove('on'); } };
+pads.addEventListener('pointerup', up); pads.addEventListener('pointercancel', up);
+addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; keys.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
+addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); rest(); held.clear(); mouse.down = false; document.querySelectorAll('.pad.on').forEach((b) => b.classList.remove('on')); });
+addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('gesturestart', (e) => e.preventDefault());
+
+const soft = (v) => { const a = Math.max(0, Math.abs(v) - 0.09) / 0.91; return Math.sign(v) * Math.pow(Math.min(1, a), 1.45); };
+export function read(dt) {
+  const k = (...c) => c.some((q) => keys.has(q)), has = (b) => [...held.values()].includes(b);
+  let x = k('ArrowRight', 'KeyD') - k('ArrowLeft', 'KeyA'), y = k('ArrowUp', 'KeyW') - k('ArrowDown', 'KeyS');
+  if (!x && !y) { if (stick.id !== null) { x = soft(stick.x); y = soft(stick.y); } else if (mouse.used) { x = soft(clamp(mouse.x * 1.5, -1, 1)); y = soft(clamp(mouse.y * 1.5, -1, 1)); } }
+  if (input.invert) y = -y; const e = 1 - Math.exp(-14 * dt); input.x += (x - input.x) * e; input.y += (y - input.y) * e;
+  input.fire = k('Space') || has('fire') || mouse.down; input.boost = k('ShiftLeft', 'ShiftRight') || has('boost'); input.brake = k('KeyB', 'KeyX') || has('brake'); return input;
+}
+export const pressed = (fn) => addEventListener('keydown', (e) => { if (e.target.tagName !== 'INPUT' && !e.repeat) fn(e.code); });

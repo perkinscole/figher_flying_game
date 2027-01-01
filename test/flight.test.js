@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newPlane, fly, forward, headingOf } from '../shared/flight.js';
+import { BASES, WRECKS, CAMPS, PORT, parking, ground, height, toWorld, placeAt, toLocal, GEAR } from '../shared/world.js';
+import { statsOf, STARTER, PARTS } from '../shared/parts.js';
+import { storms, weatherAt } from '../shared/weather.js';
+
+const calm = { wind: [0, 0, 0], rough: 0 }, st = statsOf(STARTER), dt = 1 / 30;
+const run = (s, secs, input, stats = st) => { for (let t = 0; t < secs; t += dt) { const e = fly(s, typeof input === 'function' ? input(s) : input, stats, calm, dt); if (e) return e; } return null; };
+const up = (base) => { const a = parking(base), s = newPlane(a.p, a.head); assert.equal(run(s, 20, { x: 0, y: 0, boost: true }), 'lift'); return s; };
+const climb = (s) => ({ x: 0, y: s.p[1] < 400 ? 0.3 : 0, boost: false });
+
+test('the starter plane takes off from every airfield and is clear of the hills', () => {
+  for (const b of BASES) { const s = up(b); assert.equal(run(s, 15, climb), null, `base ${b.id}`); assert.ok(s.p[1] > b.y + 60); assert.ok(Number.isFinite(s.spd)); }
+});
+test('pushing right turns right, and letting go levels out', () => {
+  const s = up(BASES[0]); run(s, 12, climb);
+  const h = headingOf(s.q); run(s, 1.5, { x: 1, y: 0 });
+  let d = headingOf(s.q) - h; if (d < -Math.PI) d += 2 * Math.PI; assert.ok(d > 0.5, `turned ${d}`);
+  run(s, 5, { x: 0, y: 0 }); assert.ok(Math.abs(forward(s)[1]) < 0.12);
+});
+test('a full pull goes over the top', () => {
+  const s = up(BASES[0]); run(s, 12, climb); let top = 1, over = false;
+  run(s, 9, (q) => { const u = forward(q)[1]; top = Math.min(top, u); if (u < -0.8) over = true; return { x: 0, y: 1, boost: true }; }); assert.ok(over);
+});
+test('holding the brake lands on the runway, and brakes to a stop', () => {
+  for (const b of [BASES[2], PORT]) {
+    const [x, z] = toWorld(b, 0, b === PORT ? 700 : 1000), s = newPlane([x, b.y + 45, z], b.head);
+    s.ground = false; s.spd = 60; s.v = forward(s).map((v) => v * 60);
+    const aim = b === PORT ? 130 : 200;
+    const e = run(s, 40, (q) => { const d = toLocal(b, q.p[0], q.p[2])[1] - aim, want = b.y + Math.max(1, Math.min(45, d * 0.065)); return { x: 0, y: Math.max(-0.5, Math.min(0.5, (want - q.p[1]) * 0.06 - q.v[1] * 0.03)), brake: true }; });
+    assert.equal(e, 'land', b.name || 'base'); assert.equal(run(s, 8, { x: 0, y: 0, brake: true }), null); assert.equal(s.spd, 0); assert.equal(placeAt(...s.p), b);
+  }
+});
+test('every wreck has dry, flat ground beside it', () => {
+  assert.equal(WRECKS.length, 12);
+  for (const w of [...WRECKS, ...CAMPS]) for (let a = 0; a < 6; a++) assert.ok(Math.abs(height(w.x + Math.cos(a) * 180, w.z + Math.sin(a) * 180) - w.y) < 0.01);
+});
+test('storms come and go, and sand is thick in the middle', () => {
+  const seen = new Set(); let clear = 0;
+  for (let t = 0; t < 2000; t += 10) { const l = storms(t); if (!l.length) clear++; for (const s of l) { seen.add(s.type); if (s.power > 0.9 && s.type === 'sand') assert.ok(weatherAt(s.x, 200, s.z, t).sand > 0.8); } }
+  assert.deepEqual([...seen].sort(), ['rain', 'sand']); assert.ok(clear > 0);
+});
+test('every part makes some plane better', () => {
+  for (const [id, p] of Object.entries(PARTS)) { if (p.starter) continue; const a = statsOf({ ...STARTER, [p.slot]: id }); assert.ok(['thrust', 'vmax', 'turn', 'roll', 'hp', 'dps', 'cargo', 'steady'].some((k) => a[k] > st[k]), id); }
+});
