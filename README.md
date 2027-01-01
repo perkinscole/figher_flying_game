@@ -30,7 +30,7 @@ Progress (parts, planes, what is in the depot) is one small file per player in `
 - **Raid:** land at a pirate camp, or at another player's airfield while they are out, and roll up to the crates. When they're parked at home, the gate is shut. They get an alarm when you start.
 - **Get home:** stop at your own airfield to bank the hold. The Meridian, the big airship, also takes it, but keeps a fifth.
 - **Get shot down:** you lose the hold and one of your good parts. Both lie where you fell.
-- **Workshop:** at home. Swap engine, wings, tail, guns and body, paint the plane, build more planes, and buy flak guns.
+- **Workshop:** at home. Try any engine, wings, tail, guns, body and paint on the plane, or design a whole new one, and see it on the runway before you pay, even if you can't afford it yet. BUILD IT pays for everything and fits it in one go. Flak guns are here too.
 - **Weather:** sandstorms cross the desert and thunderstorms cross the green side. Inside, you can't see far, the wind shoves you, and no radar finds you. Sand wears down the hull, and lightning strikes.
 
 ## Looks and speed

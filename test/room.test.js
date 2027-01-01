@@ -55,3 +55,12 @@ test('pirates fly for minutes without piling into the hills, and do fight', () =
   for (let i = 0; i < 15 * 240; i++) { a.s.p = [1100 + Math.sin(i / 90) * 400, 420, 400 + Math.cos(i / 90) * 400]; a.s.ground = false; r.step(1 / 15); seen = Math.max(seen, r.bots.size); } assert.ok(seen >= 3); assert.ok(crashed <= 2, `${crashed} crashed`); assert.ok(a.hp < 1e9);
 });
 test('progress is kept', async () => { const s = await import('../server/store.js'), t = 'another-long-token-x', p = s.load(t); p.stock.scrap = 777; s.touch(t); s.saveAll(); const { readdirSync, readFileSync } = await import('node:fs'); const all = readdirSync(process.env.DATA_DIR).filter((f) => f.endsWith('.json')).map((f) => readFileSync(join(process.env.DATA_DIR, f), 'utf8')); assert.ok(all.some((x) => x.includes('"scrap":777'))); });
+test('the workshop builds what was tried on, all at once or not at all', () => {
+  const [r, a] = sky(1), want = { ...STARTER, wings: 'crank', engine: 'kestrel' }, say = (m) => r.hear(a, { k: 'build', fit: want, paint: 'navy', ...m }), rich = () => ({ scrap: 400, alloy: 200, coil: 50 });
+  say(); assert.deepEqual(a.me.planes[0].fit, STARTER, 'too poor'); assert.equal(a.me.planes[0].paint, 'olive'); assert.equal(a.heard('no').length, 1);
+  a.me.stock = rich(); a.me.parts.crank = 1; say(); assert.deepEqual(a.me.planes[0].fit, want); assert.equal(a.me.planes[0].paint, 'navy'); assert.equal(a.me.parts.crank, 0); assert.deepEqual(a.me.stock, { scrap: 310, alloy: 180, coil: 50 }, 'only the engine is paid for');
+  say({ fit: STARTER }); assert.equal(a.me.parts.crank, 1); assert.equal(a.me.parts.kestrel, 1); assert.equal(a.me.stock.scrap, 310);
+  a.me.stock = rich(); say({ fresh: true, no: 321 }); assert.equal(a.me.planes.length, 2); assert.equal(a.me.at, 1); assert.deepEqual(a.me.planes[1].fit, want); assert.equal(a.me.planes[1].no, 321); assert.deepEqual(a.me.planes[0].fit, STARTER); assert.equal(a.me.stock.scrap, 280); assert.equal(a.me.parts.crank, 0);
+  say({ fresh: true }); a.me.stock = rich(); say({ fresh: true }); assert.equal(a.me.planes.length, 3); assert.deepEqual(a.me.stock.scrap, 110); a.me.stock = rich(); say({ fresh: true }); assert.equal(a.me.planes.length, 3, 'the hangar is full'); assert.deepEqual(a.me.stock, rich());
+  const before = JSON.stringify(a.me); for (const m of [{ fit: null }, { fit: {} }, { fit: { ...want, tail: 'crank' } }, { fit: { ...want, tail: 'toString' } }, { paint: 'pirate' }]) say(m); assert.equal(JSON.stringify(a.me), before);
+});

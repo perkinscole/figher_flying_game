@@ -2,7 +2,7 @@
 // Each browser flies its own plane and reports where it is; the server checks that the report is possible.
 import { clamp, dist, flat, qrot, qinv, lerp } from '../shared/math.js';
 import { SEATS, WORLD, BASES, CAMPS, WRECKS, PORT, parking, ground, height, placeAt, toWorld, toLocal, DEPOT } from '../shared/world.js';
-import { PARTS, SLOTS, STARTER, FINDS, PAINTS, NEW_PLANE, HANGAR, FLAK, PLANE_NAMES, isPart, statsOf, canPay, pay } from '../shared/parts.js';
+import { PARTS, SLOTS, STARTER, FINDS, PAINTS, NEW_PLANE, HANGAR, FLAK, PLANE_NAMES, isPart, statsOf, canPay, pay, bill } from '../shared/parts.js';
 import { storms, weatherAt } from '../shared/weather.js';
 import { newPlane, fly, forward } from '../shared/flight.js';
 import * as store from './store.js';
@@ -104,6 +104,7 @@ export class Room {
   crate(p, items, life) { const c = { id: ids++, p, items, end: this.t + life }; this.crates.set(c.id, c); this.all({ k: 'crate', ...crateCard(c) }); }
 
   /* ---- at home ---- */
+  airframe(me, paint, no) { me.planes.push({ name: pick(PLANE_NAMES.filter((n) => !me.planes.some((q) => q.name === n))), fit: { ...STARTER }, paint, no: Number.isInteger(no) && no >= 100 && no <= 998 ? no : 100 + Math.floor(Math.random() * 899) }); me.at = me.planes.length - 1; }
   shop(p, m) {
     const me = p.me, plane = me.planes[me.at], no = (why) => this.tell(p, { k: 'no', why });
     if (m.k === 'fit') {
@@ -114,10 +115,15 @@ export class Room {
     } else if (m.k === 'make') {
       const part = Object.hasOwn(PARTS, m.id) && PARTS[m.id]; if (!part || part.starter) return;
       if (!canPay(me.stock, part.cost)) return no('Not enough in the depot'); pay(me.stock, part.cost); me.parts[m.id] = (me.parts[m.id] || 0) + 1;
+    } else if (m.k === 'build') { // everything tried on in the workshop, all at once or not at all
+      const want = m.fit, fresh = !!m.fresh; if (!want || Object.keys(SLOTS).some((s) => !isPart(s, want[s])) || !PAINTS.includes(m.paint)) return;
+      if (fresh && me.planes.length >= HANGAR) return no('The hangar is full'); const { cost, build, swap } = bill(me, want, fresh); if (!canPay(me.stock, cost)) return no('Not enough in the depot'); pay(me.stock, cost);
+      if (fresh) { this.airframe(me, m.paint, m.no); } const q = me.planes[me.at];
+      for (const s of swap) { const old = q.fit[s], id = want[s]; if (!PARTS[id].starter && !build.includes(id)) me.parts[id]--; if (!PARTS[old].starter) me.parts[old] = (me.parts[old] || 0) + 1; q.fit[s] = id; } q.paint = m.paint;
     } else if (m.k === 'paint') { if (!PAINTS.includes(m.id)) return; plane.paint = m.id; }
     else if (m.k === 'plane') {
       if (me.planes.length >= HANGAR) return no('The hangar is full'); if (!canPay(me.stock, NEW_PLANE)) return no('Not enough in the depot');
-      pay(me.stock, NEW_PLANE); me.planes.push({ name: pick(PLANE_NAMES.filter((n) => !me.planes.some((q) => q.name === n))), fit: { ...STARTER }, paint: PAINTS[me.planes.length % PAINTS.length], no: 100 + Math.floor(Math.random() * 899) }); me.at = me.planes.length - 1;
+      pay(me.stock, NEW_PLANE); this.airframe(me, PAINTS[me.planes.length % PAINTS.length]);
     } else if (m.k === 'use') { if (!me.planes[m.at | 0]) return; me.at = m.at | 0; }
     else if (m.k === 'flak') { const c = FLAK[me.flak]; if (!c) return; if (!canPay(me.stock, c)) return no('Not enough in the depot'); pay(me.stock, c); me.flak++; }
     else return;
