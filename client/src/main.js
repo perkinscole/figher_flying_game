@@ -192,6 +192,7 @@ function trail(s, m, hp, _, dt, use) {
   if (hp < 0.55 && Math.random() < dt * 42) smoke.add({ p: at(0, 0, -2), v: v.map((q) => q * 0.25), s: 1.3, grow: 4.5, c: hp < 0.25 ? [0.07, 0.06, 0.05] : [0.3, 0.28, 0.26], a: 0.6 - hp * 0.5, life: 2.4 }); if (hp < 0.25 && Math.random() < dt * 30) smoke.add({ p: at(0, 0.3, -2), v: v.map((q) => q * 0.75), s: 1.5, grow: 3, c: [1, 0.65, 0.25], a: 0.9, life: 0.35, glow: 1 });
   if (s.ground && sp > 9 && Math.random() < dt * 26) { const g = ground(...s.p); smoke.add({ p: at((Math.random() - 0.5) * 5, -2, 1), v: v.map((q) => q * 0.2), s: 0.9, grow: g.road ? 2.5 : 5.5, c: [0.66, 0.54, 0.38], a: g.road ? 0.14 : 0.42, life: 1.6, rise: 0.8 }); }
   if (!s.ground && (Math.abs(s.pr || 0) > 0.75 || use.boost) && Math.random() < dt * 50) for (const q of [-1, 1]) smoke.add({ p: at(q * 8, 0, 1), v: v.map((u) => u * 0.02), s: 0.25, grow: 0.5, c: [0.95, 0.97, 1], a: Math.abs(s.pr || 0) > 0.75 ? 0.28 : 0.1, life: 0.7, slow: 0 }); void m;
+  if (use.boost && Math.random() < dt * 34) smoke.add({ p: at((Math.random() < 0.5 ? -1 : 1) * 0.8, 1.3, -1.6), v: v.map((q) => q * 0.5), s: 0.4, grow: 2.2, c: [0.16, 0.14, 0.12], a: 0.3, life: 0.8, rise: 1.5 }); // soot from the stacks
 }
 const Q = new THREE.Quaternion(), V = new THREE.Vector3(), U = new THREE.Vector3();
 function camera(dt, me) {

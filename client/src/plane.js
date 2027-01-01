@@ -8,7 +8,7 @@ import url from './planes.glb?url';
 
 const SIZE = 1.28, NEAR = 130;
 const M = {
-  plate: new THREE.MeshStandardMaterial({ color: '#8c3b24', roughness: 0.7, metalness: 0.4 }), works: works(), glow, glass: new THREE.MeshStandardMaterial({ color: '#8fa9ad', roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }),
+  works: works(), glow, glass: new THREE.MeshStandardMaterial({ color: '#8fa9ad', roughness: 0.06, metalness: 0.55, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }),
   blur: new THREE.MeshBasicMaterial({ color: '#2b2722', transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false }), rim: new THREE.MeshBasicMaterial({ color: '#d99a1c', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }),
 };
 export const loadPlanes = () => loadModels(url);
@@ -20,8 +20,9 @@ const PROPS = { pigeon: [['prop.pigeon', -3.2, 1, 1.75]], kestrel: [['prop.kestr
 const KEY = ['hull', 'engine', 'wings', 'tail', 'guns'];
 
 /** What goes where for a fit. */
-function layout(fit) {
+function layout(fit, pirate) {
   const list = [['hull.' + fit.hull], ['engine.' + fit.engine], ['wings.' + fit.wings], ['tail.' + fit.tail]], muzzles = [];
+  if (pirate) { list.push(['trim.pirate']); for (const s of [-1, 1]) for (const x of [3.6, 4.9]) { const [y, z] = wingAt(fit.wings, x); list.push(['trim.blade', { x: s * x, y, z }]); } }
   const pod = POD[fit.guns]; if (!pod) { list.push(['guns.' + fit.guns]); for (const s of [-1, 1]) muzzles.push([s * 0.3, 0.93, -3.15]); }
   else for (const s of [-1, 1]) { const [y, z] = wingAt(fit.wings, pod.x); list.push(['guns.' + fit.guns, { x: s * pod.x, y: y - pod.drop, z: z + pod.z }]); for (const o of pod.out) muzzles.push([s * pod.x + o[0], y - pod.drop + o[1], z + pod.z + o[2]]); }
   return { list, muzzles: fit.guns === 'quad50' ? [0, 4, 1, 5, 2, 6, 3, 7].map((i) => muzzles[i]) : muzzles };
@@ -30,16 +31,15 @@ const gear = (fit) => { const [y, z] = wingAt(fit.wings, 1.95), high = y + 1.3, 
 
 const disc = new THREE.CircleGeometry(1, 40), rim = new THREE.RingGeometry(0.9, 1, 40);
 
-const PLATE = new THREE.BoxGeometry(0.85, 0.05, 0.52);
 /** fine is for the plane you fly: sharper paint. */
 export function buildPlane(fit, paint, no, fine = false) {
-  const mats = { ...M, ...coat(paint, no, fine) }, group = new THREE.Group(), key = KEY.map((k) => fit[k]).join(), { list, muzzles } = layout(fit), used = [], props = [];
+  const mats = { ...M, ...coat(paint, no, fine) }, group = new THREE.Group(), key = KEY.map((k) => fit[k]).join(), pirate = paint === 'pirate', { list, muzzles } = layout(fit, pirate), used = [], props = [];
   const two = (name, parts) => { const at = (lod) => { used.push(name + lod); return solid(merged(name + lod, () => gather(parts, lod)), mats); }; return new Near(at(1), () => at(0), NEAR); };
-  group.add(two(key, list));
+  group.add(two(key + (pirate ? 'pirate' : ''), list));
   for (const [name, z, way, r] of PROPS[fit.engine]) { const g = new THREE.Group(), still = two(name, [[name]]), blur = new THREE.Group(); for (const [s, m] of [[disc, M.blur], [rim, M.rim]]) { const q = new THREE.Mesh(s, m); q.scale.setScalar(r); blur.add(q); } blur.visible = false; g.position.z = z; g.add(still, blur); props.push({ g, still, blur, way }); group.add(g); }
   const wheels = new THREE.Group(), legs = gear(fit).map((l) => { const g = new THREE.Group(); g.position.set(l.s * 1.95, l.y, l.z); g.add(two(`gear${l.s}${fit.wings}`, [['gear.leg', { tall: l.leg, flip: l.s < 0 }], ['gear.wheel', { y: l.drop, flip: l.s < 0 }]])); wheels.add(g); return g; }); group.add(wheels);
-  // The air brake: a hinged plate above and below each wing. Opens from 0 (flat and hidden) to 1.
-  const brakes = new THREE.Group(), plates = []; for (const s of [-1, 1]) { const [y, z] = wingAt(fit.wings, 1.45); for (const u of [1, -1]) { const g = new THREE.Group(), m = new THREE.Mesh(PLATE, M.plate); m.position.z = 0.26; g.add(m); g.position.set(s * 1.45, y + u * 0.13, z + 0.75); brakes.add(g); plates.push({ g, u }); } } group.add(brakes);
+  // The air brake: a slotted flap above and below each wing. Opens from 0 (flat and hidden) to 1.
+  const brakes = new THREE.Group(), plates = []; for (const s of [-1, 1]) { const [y, z] = wingAt(fit.wings, 1.45); for (const u of [1, -1]) { const g = new THREE.Group(), m = two('gear.brake', [['gear.brake']]); if (u < 0) m.rotation.z = Math.PI; g.add(m); g.position.set(s * 1.45, y + u * 0.13, z + 0.75); brakes.add(g); plates.push({ g, u }); } } group.add(brakes);
   group.scale.setScalar(SIZE);
   return { group, wheels, muzzles, spin: 0, gear: 1,
     /** power 0 to 1, how far the wheels are down 0 to 1, how far the air brake is open 0 to 1 */
