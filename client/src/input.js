@@ -1,7 +1,7 @@
 // Thumbs, keys and mouse, all turned into the same few wishes.
 import { clamp } from '../../shared/math.js';
 const $ = (s) => document.querySelector(s);
-export const input = { x: 0, y: 0, fire: false, boost: false, brake: false, invert: false, touch: false };
+export const input = { x: 0, y: 0, fire: false, boost: false, brake: false, gear: true, invert: false, touch: false };
 /** The stick and the buttons are for fingers. A computer has keys and a mouse, until somebody touches its screen. */
 const fingers = () => { input.touch = true; document.body.classList.add('touch'); }; if (matchMedia('(pointer: coarse)').matches) fingers(); addEventListener('touchstart', fingers, { passive: true, capture: true });
 const keys = new Set(), held = new Map(), stick = { id: null, x: 0, y: 0 }, mouse = { x: 0, y: 0, used: false, down: false };
@@ -10,10 +10,10 @@ const pads = $('#pads'), ring = $('#stick'), nub = ring.firstElementChild, REACH
 function rest() { stick.id = null; stick.x = stick.y = 0; ring.style.left = ring.style.top = ''; nub.style.transform = ''; }
 pads.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (e.pointerType === 'mouse') { const b = e.target.closest('.pad'); if (b) { held.set(e.pointerId, b.id); b.classList.add('on'); } else mouse.down = true; pads.setPointerCapture(e.pointerId); return; }
+  if (e.pointerType === 'mouse') { const b = e.target.closest('.pad'); if (b) { if (b.id === 'gear') input.gear = !input.gear; held.set(e.pointerId, b.id); b.classList.add('on'); } else mouse.down = true; pads.setPointerCapture(e.pointerId); return; }
   document.body.classList.remove('mouse'); mouse.used = false;
   const b = e.target.closest('.pad'); pads.setPointerCapture(e.pointerId);
-  if (b) { held.set(e.pointerId, b.id); b.classList.add('on'); navigator.vibrate?.(8); }
+  if (b) { if (b.id === 'gear') input.gear = !input.gear; held.set(e.pointerId, b.id); b.classList.add('on'); navigator.vibrate?.(8); }
   else if (stick.id === null && e.clientX < innerWidth * 0.55) { stick.id = e.pointerId; stick.ox = e.clientX; stick.oy = e.clientY; ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; }
 });
 pads.addEventListener('pointermove', (e) => {
@@ -24,7 +24,7 @@ pads.addEventListener('pointermove', (e) => {
 });
 const up = (e) => { if (e.pointerType === 'mouse') mouse.down = false; if (e.pointerId === stick.id) rest(); const b = held.get(e.pointerId); if (b) { held.delete(e.pointerId); if (![...held.values()].includes(b)) $('#' + b).classList.remove('on'); } };
 pads.addEventListener('pointerup', up); pads.addEventListener('pointercancel', up);
-addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; keys.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
+addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; if (e.code === 'KeyG' && !e.repeat) input.gear = !input.gear; keys.add(e.code); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); rest(); held.clear(); mouse.down = false; document.querySelectorAll('.pad.on').forEach((b) => b.classList.remove('on')); });
 // iPhones zoom in on a double tap and ignore the page when it says not to. Cancelling the touch does stop it.
 const still = { passive: false };

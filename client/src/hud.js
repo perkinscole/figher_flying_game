@@ -21,6 +21,7 @@ export function draw(s, cam) {
     text(q.name, o.x, o.y - z - 8, 15, col); text(far(d), o.x, o.y + z + 16, 13, col); g.fillStyle = 'rgba(8,14,18,.6)'; g.fillRect(o.x - 20, o.y - z - 5, 40, 4); g.fillStyle = col; g.fillRect(o.x - 20, o.y - z - 5, 40 * q.hp / 100, 4);
     if (q.lead && !s.me.ground) { const l = spot(cam, q.lead); if (!l.out) { g.strokeStyle = s.locked === q.id ? ORANGE : CREAM; g.lineWidth = 2; g.beginPath(); g.arc(l.x, l.y, 9, 0, 6.3); g.stroke(); g.beginPath(); g.moveTo(o.x, o.y); g.lineTo(l.x, l.y); g.globalAlpha = 0.35; g.stroke(); g.globalAlpha = 1; } } }
   if (!s.me.ground && !s.shop) { const a = spot(cam, s.aim), hot = s.heat; g.strokeStyle = s.jam ? RED : CREAM; g.lineWidth = 2; for (let i = 0; i < 4; i++) { const k = i * Math.PI / 2; g.beginPath(); g.arc(a.x, a.y, 20, k + 0.28, k + 1.29); g.stroke(); } g.fillStyle = CREAM; g.fillRect(a.x - 1.5, a.y - 1.5, 3, 3); if (hot > 0.03) { g.strokeStyle = s.jam ? RED : ORANGE; g.lineWidth = 4; g.beginPath(); g.arc(a.x, a.y, 27, 2.2, 2.2 + hot * 1.9); g.stroke(); } if (s.jam) text('GUNS HOT', a.x, a.y + 46, 15, RED); if (s.hitAt > performance.now() - 130) { g.strokeStyle = '#fff'; g.lineWidth = 2.5; for (const q of [0.785, 2.356, 3.927, 5.498]) { g.beginPath(); g.moveTo(a.x + Math.cos(q) * 7, a.y + Math.sin(q) * 7); g.lineTo(a.x + Math.cos(q) * 15, a.y + Math.sin(q) * 15); g.stroke(); } } }
+  if (!s.shop && s.warnings && performance.now() % 500 < 350) text(s.warnings, W / 2, H * 0.31, 30, RED, 'center', 800);
   if (!s.shop) dash(s);
 }
 

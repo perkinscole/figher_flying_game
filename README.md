@@ -24,7 +24,11 @@ Progress (parts, planes, what is in the depot) is one small file per player in `
 | Steer: pull down to climb, push up to dive (Menu can flip it) | Left thumb | WASD, arrows or the mouse |
 | Fire | FIRE | Space or left click |
 | Take off, go faster | BOOST | Shift |
-| Slow down, land, stop | BRAKE | B |
+| Air brake in flight, wheel brake on the ground | BRAKE | B |
+| Landing gear up or down | GEAR | G |
+
+- **Stall:** wings need speed, and a hard pull needs more of it. When the stick shakes and the horn sounds, ease off. In a stall the nose drops and a wing falls: push the nose down, gain speed, then pull out gently.
+- **Gear:** wheels down drags, but lets you fly slower. Landing with the wheels up scrapes off a third of the hull.
 
 - **Scrap:** land beside a wreck and stand still while the crew loads.
 - **Raid:** land at a pirate camp, or at another player's airfield while they are out, and roll up to the crates. When they're parked at home, the gate is shut. They get an alarm when you start.

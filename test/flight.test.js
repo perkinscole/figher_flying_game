@@ -23,6 +23,22 @@ test('a full pull goes over the top', () => {
   const s = up(BASES[0]); run(s, 12, climb); let top = 1, over = false;
   run(s, 9, (q) => { const u = forward(q)[1]; top = Math.min(top, u); if (u < -0.8) over = true; return { x: 0, y: 1, boost: true }; }); assert.ok(over);
 });
+const aloft = (spd, y = 900) => { const s = newPlane([0, y, 0], 0); s.ground = false; s.gear = 0; s.spd = spd; s.thr = 0.64; s.v = [0, 0, -spd]; return s; };
+test('a slow plane that is pulled hard stalls, and comes out of it when the stick is let go', () => {
+  const s = aloft(45); let worst = 0, low = 900; run(s, 4, (q) => { worst = Math.max(worst, q.stall); return { x: 0, y: 1 }; }); assert.ok(worst > 0.7, `stall ${worst}`);
+  const t = aloft(44); run(t, 1.2, { x: 0, y: 1 }); run(t, 6, (q) => { low = Math.min(low, q.p[1]); return { x: 0, y: 0 }; }); assert.ok(t.stall < 0.05 && t.spd > st.stall * 1.3); assert.ok(low > 820, `fell to ${low}`);
+});
+test('at cruising speed, a full turn or a full pull does not stall', () => {
+  for (const i of [{ x: 1, y: 0 }, { x: 0, y: 1 }]) { const s = aloft(82); run(s, 8, (q) => { assert.ok(q.stall < 0.05); return i; }); }
+});
+test('boost winds up and down, with no jump in speed', () => {
+  for (const s of [aloft(82), (() => { const a = parking(BASES[0]); return newPlane(a.p, a.head); })()]) { let was = s.spd, pull = 0; for (let t = 0; t < 3; t += dt) { fly(s, { x: 0, y: 0, boost: t < 1.5 }, st, calm, dt); const now = (s.spd - was) / dt; assert.ok(Math.abs(now - pull) < 2.2, `jolt of ${now - pull}`); pull = now; was = s.spd; } }
+});
+test('the wheels and the air brake slow the plane, and no wheels means a belly landing', () => {
+  const far = (i) => { const s = aloft(82); run(s, 4, { x: 0, y: 0, ...i }); return s.spd; }; assert.ok(far({ gear: true }) < far({}) - 2); assert.ok(far({ brake: true }) < far({}) - 20);
+  const b = BASES[2], [x, z] = toWorld(b, 0, 300), s = newPlane([x, b.y + 5, z], b.head); s.ground = false; s.gear = 0; s.spd = 48; s.v = forward(s).map((v) => v * 48);
+  assert.equal(run(s, 10, { x: 0, y: -0.05, brake: true, gear: false }), 'belly'); assert.equal(run(s, 8, { x: 0, y: 0, boost: false }), null); assert.ok(s.spd === 0 && s.gear === 1);
+});
 test('holding the brake lands on the runway, and brakes to a stop', () => {
   for (const b of [BASES[2], PORT]) {
     const [x, z] = toWorld(b, 0, b === PORT ? 700 : 1000), s = newPlane([x, b.y + 45, z], b.head);
