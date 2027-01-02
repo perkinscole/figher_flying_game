@@ -7,12 +7,12 @@ import { weatherAt } from '../shared/weather.js';
 import { clamp, wrap, flat } from '../shared/math.js';
 
 const dt = 1 / 30;
-/** A steady pilot who only uses what a thumb can do: steer, climb, boost and brake. */
+/** A steady pilot who only uses what a thumb can do: steer, climb, the throttle and brake. */
 function trip(s, st, to, clock) {
   const [x, z] = to.kind === 'wreck' ? [to.x, to.z] : toWorld(to, -230, 0); let t = 0, away = false; // beside the runway, clear of the hangars
   while (t < 240) {
-    const d = flat(s.p, [x, 0, z]), f = forward(s), ask = { x: 0, y: 0, boost: false, brake: false, gear: d < 1300 && !away };
-    if (s.ground) { if (placeAt(...s.p) === to) { ask.brake = true; if (s.spd === 0) return t; } else { ask.boost = true; ask.y = s.spd > st.stall * 1.1 ? 0.5 : 0; } }
+    const d = flat(s.p, [x, 0, z]), f = forward(s), ask = { x: 0, y: 0, throttle: 0.64, brake: false, gear: d < 1300 && !away };
+    if (s.ground) { if (placeAt(...s.p) === to) { ask.brake = true; ask.throttle = 0; if (s.spd === 0) return t; } else { ask.throttle = 1; ask.y = s.spd > st.stall * 1.1 ? 0.5 : 0; } }
     else {
       if (d < 600 && s.p[1] - to.y > 150) away = true; if (d > 1700) away = false; // too high: go out and come in again
       const err = wrap(Math.atan2(x - s.p[0], -(z - s.p[2])) + (away ? Math.PI : 0) - headingOf(s.q)), low = Math.abs(s.p[1] - to.y) < 30 && d < 330, land = low || (!away && s.p[1] > to.y - 5 && d < 1100 && Math.abs(err) < 0.5 && s.p[1] - to.y < d * 0.28 + 20); ask.x = low ? 0 : clamp(err * 1.6, -1, 1);
@@ -23,7 +23,7 @@ function trip(s, st, to, clock) {
       ask.y = clamp((want - s.p[1]) * 0.018 - s.v[1] * 0.035, -0.35, 0.9);
       // A cliff in the way that is too high to climb over from here: circle and gain height first.
       if (!land) { const way = Math.atan2(x - s.p[0], -(z - s.p[2])), peak = (h, far) => Math.max(...[150, 300, 450, 600].filter((a) => a <= far).map((a) => height(s.p[0] + Math.sin(h) * a, s.p[2] - Math.cos(h) * a) - a * 0.2)); if (peak(way, Math.min(600, d)) > s.p[1] - 30) ask.x = peak(headingOf(s.q), 450) > s.p[1] - 40 ? (err > 0 ? -1 : 1) : 0; }
-      ask.y *= ask.y > 0 ? 1 - s.warn * 0.85 : 1; if (!ask.brake && f[1] > (s.spd / st.stall - 1.1) * 0.6) ask.y = Math.min(ask.y, 0); ask.boost = !ask.brake && (s.spd < st.stall * 1.6 || want > s.p[1] + 40); // heeds the horn, and keeps some speed
+      ask.y *= ask.y > 0 ? 1 - s.warn * 0.85 : 1; if (!ask.brake && f[1] > (s.spd / st.stall - 1.1) * 0.6) ask.y = Math.min(ask.y, 0); ask.throttle = !ask.brake && (s.spd < st.stall * 1.6 || want > s.p[1] + 40) ? 1 : 0.64; // heeds the horn, and keeps some speed
     }
     const e = fly(s, ask, st, weatherAt(...s.p, clock + t), dt); if (e === 'crash') return `crash ${Math.round(d)} m from ${to.name || to.kind}, at ${Math.round(s.p[1] - to.y)} m, ${Math.round(s.spd)} m/s`; t += dt;
   }

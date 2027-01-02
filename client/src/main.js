@@ -50,7 +50,7 @@ const dust = makeDust(front, quality);
 if (!plainSky) { volumes = makeVolumes(gl, { steps: quality.steps, suns: quality.suns, size: quality.cloudSize }); post = makePost(gl, scene, front, volumes, sea, quality); } size();
 
 /* ---- who is here ---- */
-const S = { me: null, id: 0, prof: null, home: BASES[0], hold: [], hp: 100, max: 100, stall: 36, others: [], crates: [], sites: WRECKS.map(() => 4), camps: CAMPS.map(() => 6), storms: [], course: null, aim: [0, 0, 0], heat: 0, head: 0, alt: 0, owner: (i) => [...folk.values()].find((f) => f.base === i) };
+const S = { me: null, id: 0, prof: null, home: BASES[0], hold: [], hp: 100, max: 100, stall: 36, others: [], crates: [], sites: WRECKS.map(() => 4), camps: CAMPS.map(() => 6), storms: [], course: null, aim: [0, 0, 0], heat: 0, throttle: 0, head: 0, alt: 0, owner: (i) => [...folk.values()].find((f) => f.base === i) };
 const folk = new Map(), crates = new Map(); let net, model, st = statsOf(STARTER), clock = 0, clockAt = 0, picked = null, joined = false, job = null, busy = 0, shake = 0, lean = 0, surge = 0, beep = 0, tally = new Map(), cool = 0, raidAt = -1e9, warned = '', spin = 2.5, tilt = 0.25, swing = null, camQ = new THREE.Quaternion(), camP = new THREE.Vector3();
 const now = () => clock + (performance.now() - clockAt) / 1000;
 const put = (m, p, q) => { m.group.position.set(...p); m.group.quaternion.set(...q); };
@@ -77,7 +77,7 @@ const news = {
     if (!f) folk.set(m.id, f = { snaps: [], hp: 100 }); if (!same) { if (f.model) drop(f.model); f.model = null; } Object.assign(f, m, { key: JSON.stringify([m.fit, m.paint, m.no]) }); if (m.fresh) note('PILOT', `${m.name} is here`);
   },
   bye(m) { const f = folk.get(m.id); if (!f) return; f.model && drop(f.model); folk.delete(m.id); note('PILOT', `${m.name} left`); },
-  put(m) { const k = S.me?.boost; S.me = newPlane(m.p, 0); S.me.q = [...m.q]; S.me.ground = ground(...m.p).h > m.p[1] - 6; input.gear = S.me.ground; S.me.gear = +S.me.ground; if (!S.me.ground) { S.me.spd = 80; S.me.v = forward(S.me).map((v) => v * 80); } if (k) S.me.boost = k; S.hp = m.hp; S.hold = m.hold; S.dead = false; $('#dead').hidden = true; picked = null; S.heat = 0; S.jam = false; dress(); camP.set(...m.p); camQ.set(...m.q); },
+  put(m) { S.me = newPlane(m.p, 0); S.me.q = [...m.q]; S.me.ground = ground(...m.p).h > m.p[1] - 6; input.gear = S.me.ground; input.throttle = S.me.ground ? 0 : 0.65; S.me.gear = +S.me.ground; if (!S.me.ground) { S.me.spd = 80; S.me.v = forward(S.me).map((v) => v * 80); } S.hp = m.hp; S.hold = m.hold; S.dead = false; $('#dead').hidden = true; picked = null; S.heat = 0; S.jam = false; dress(); camP.set(...m.p); camQ.set(...m.q); },
   me(m) { S.prof = m.me; S.hp = m.hp; if (m.hold) { if (m.hold.length < S.hold.length) snd.cash(); S.hold = m.hold; } const built = shop.fresh(S.prof); dress(); if (built) { spanner(); toast(built === 'new' ? 'FRESH OUT OF THE SHOP' : 'BOLTED ON', S.prof.planes[S.prof.at].name.toUpperCase(), 2200); } },
   hp(m) { S.hp = m.hp; },
   t(m) {
@@ -129,8 +129,9 @@ function course() {
   const full = S.hold.length >= Math.min(4, st.cargo), raided = performance.now() - raidAt < 25000; if (!S.next || !S.sites[S.next.id] || S.me.ground) S.next = wreck(); const w = S.next; // keep to one wreck until it's empty
   S.course = raided ? home : picked || (full ? home : w ? { ...pin(w), label: w.name.toUpperCase() } : home);
   const c = S.course, d = flat(p, [c.x, 0, c.z]), here = S.me.ground ? placeAt(...p) : null, at = S.me.ground && S.me.spd < 4; let a = 'NEXT', b;
-  if (here === S.home && S.hold.length) { a = 'HOME'; b = at ? 'Unloading your haul' : 'Stop to unload'; } else if (here === S.home && S.me.spd < 12) { a = 'AT HOME'; b = input.touch ? 'Hold BOOST to take off' : 'Hold Shift to take off'; } else if (S.me.ground && here === S.home) b = input.invert ? 'Pull down to leave the ground' : 'Push up to leave the ground';
-  else if (S.me.ground && job) { a = 'HOLD STILL'; b = 'The crew is loading crates'; } else if (at && here?.kind === 'wreck' && !S.sites[here.id]) b = 'Picked clean. Take off again'; else if (at && (here?.kind === 'base' || here?.kind === 'camp')) b = 'Roll over to the crates by the hangars'; else if (at) b = input.touch ? 'Hold BOOST to take off' : 'Hold Shift to take off';
+  if (here === S.home && S.hold.length) { a = 'HOME'; b = at ? 'Unloading your haul' : 'Stop to unload'; } else if (here === S.home && S.me.spd < 12) { a = 'AT HOME'; b = input.touch ? 'THROTTLE up to take off' : 'Hold E to take off'; } else if (S.me.ground && here === S.home) b = input.invert ? 'Pull down to leave the ground' : 'Push up to leave the ground';
+  else if (S.me.ground && job) { a = 'HOLD STILL'; b = 'The crew is loading crates'; } else if (at && here?.kind === 'wreck' && !S.sites[here.id]) b = 'Picked clean. Take off again'; else if (at && (here?.kind === 'base' || here?.kind === 'camp')) b = 'Roll over to the crates by the hangars'; else if (at) b = input.touch ? 'THROTTLE up to take off' : 'Hold E to take off';
+  else if (!S.me.ground && S.me.stall < 0.25 && S.me.warn > 0.35 && !input.brake && input.throttle < 0.5) { a = 'TOO SLOW'; b = input.touch ? 'Slide THROTTLE up' : 'Hold E for more throttle'; }
   else if (!S.me.ground && S.me.stall > 0.25) { a = 'STALL'; b = input.invert ? 'Push up to drop the nose' : 'Pull down to drop the nose'; } else if (!S.me.ground && S.me.gear > 0.9 && input.gear && !input.brake && d > 950 && S.alt > 20) { a = 'WHEELS DOWN'; b = input.touch ? 'Tap GEAR to raise them' : 'Press G to raise them'; } else if (!S.me.ground && !input.gear && d < 950 && !raided) { a = 'LANDING'; b = input.touch ? 'Tap GEAR to lower the wheels' : 'Press G to lower the wheels'; }
   else if (S.me.ground) b = input.touch ? 'Hold BRAKE to stop' : 'Hold B to stop'; else if (raided) { a = 'RAID'; b = 'Get home and stop the thief'; } else if (d < 950) { a = 'LANDING'; b = `Hold ${input.touch ? 'BRAKE' : 'B'} and come down at ${c.label === 'HOME' ? 'home' : c.name || c.label}`; } else if (c.label === 'HOME') { a = `HOLD ${S.hold.length}/${st.cargo}`; b = 'Get your loot home'; } else if (c.kind === 'wreck') { a = 'SCRAP RUN'; b = `Follow the gold marker to ${c.name}`; } else if (c.kind === 'camp') { a = 'RAID'; b = `Rob the pirates at ${c.name}`; } else if (c.kind === 'base') { a = 'RAID'; b = `Rob ${c.label} while they’re out`; } else { a = 'COURSE'; b = `Fly to ${c.name || c.label}`; }
   const g = $('#goal').children; if (g[0].textContent !== a) g[0].textContent = a; if (g[1].textContent !== b) g[1].textContent = b;
@@ -156,12 +157,12 @@ function frame(t) {
 function idle(t) { if (!model) { const a = parking(BASES[5]); model = buildPlane({ ...STARTER, wings: 'crank' }, 'olive', 308, true); scene.add(model.group); put(model, a.p, newPlane(a.p, a.head).q); model.turn(0, true, 9); idle.at = new THREE.Vector3(...a.p); } if (idle.pose) { const q = idle.pose; cam.position.set(...q.cam); cam.lookAt(...q.look); model.group.visible = !!q.plane; if (q.plane) { put(model, q.plane, newPlane(q.plane, q.head || 0).q); model.turn(1, false, 1); } return; } const a = t / 9000 + 2.2, r = cam.aspect < 1 ? 27 : 23; cam.position.set(idle.at.x + Math.sin(a) * r, idle.at.y + 5.5, idle.at.z + Math.cos(a) * r); cam.lookAt(idle.at.x, idle.at.y + (cam.aspect < 1 ? 0.5 : 1.5), idle.at.z); }
 
 function play(dt, T, t) {
-  const me = S.me, air1 = weatherAt(...me.p, T, S.storms); read(dt); const use = shop.open || S.dead ? { x: 0, y: 0 } : input; if (me.ground) input.gear = true;
+  const me = S.me, air1 = weatherAt(...me.p, T, S.storms); read(dt); const use = shop.open || S.dead ? { x: 0, y: 0 } : input; if (me.ground) { input.gear = true; if (me.spd < 0.5 && (use.brake || me.gear < 0.9)) input.throttle = 0; } S.throttle = input.throttle;
   if (!S.dead) { const n = Math.ceil(dt / 0.017); for (let i = 0; i < n; i++) { const e = fly(me, use, st, air1, dt / n); if (e === 'crash') { net.say({ k: 'crash' }); S.dead = true; S.hp = 0; break; } if (e === 'belly') { net.say({ k: 'belly' }); note('CHIEF', 'You forgot the wheels!', 'bad'); snd.clank(); } if (e === 'land' || e === 'belly') { snd.thump(); shake = 0.35; for (let k = 0; k < 10; k++) smoke.add({ p: [me.p[0] + (Math.random() - 0.5) * 6, me.p[1] - 2, me.p[2] + (Math.random() - 0.5) * 6], v: me.v.map((v) => v * 0.3), s: 1.4, grow: 5, c: [0.72, 0.62, 0.48], a: 0.45, life: 1.2 }); } }
     const edge = Math.max(Math.abs(me.p[0]), Math.abs(me.p[2])); if (edge > WORLD) { const k = (edge - WORLD) / 500; for (const i of [0, 2]) me.p[i] -= me.p[i] / edge * k * 120 * dt; if (T - busy > 6) { busy = T; note('SEA', 'Nothing out here. Turn back'); } } }
   S.head = headingOf(me.q); S.alt = me.p[1] - Math.max(0, ground(...me.p).h) - 2.3; S.blind = air1.sand > 0.5 || air1.rain > 0.6; const f = forward(me); S.aim = me.p.map((v, i) => v + f[i] * 620);
   others(dt, T); guns(dt, t);
-  put(model, me.p, me.q); model.group.visible = !S.dead; model.turn(me.ground && me.spd < 1 && !use.boost ? 0.1 : 0.25 + me.thr * 0.75, me.gear, dt, me.air); trail(me, model, S.hp / S.max, air1, dt, use); if (!me.ground && !S.dead) dust.wake(smoke, me.p, me.v, me.q, dt);
+  put(model, me.p, me.q); model.group.visible = !S.dead; model.turn(me.ground && me.spd < 1 && !(use.throttle > 0.05) ? 0.1 : 0.25 + me.thr * 0.75, me.gear, dt, me.air); trail(me, model, S.hp / S.max, air1, dt, use); if (!me.ground && !S.dead) dust.wake(smoke, me.p, me.v, me.q, dt);
   for (const c of crates.values()) { c.p[1] += (c.y - c.p[1]) * Math.min(1, dt * 6); c.mesh.position.y = c.p[1]; const up = c.p[1] > Math.max(0, ground(...c.p).h) + 2.5; c.mesh.userData.chute.forEach((o) => { o.visible = up; }); c.mesh.rotation.y += dt * 0.3; } S.crates = [...crates.values()];
   const wheels = !me.ground && me.gear < 0.9 && !input.gear && use.brake && S.alt < 110; S.warnings = S.dead || me.ground ? '' : me.stall > 0.25 ? 'STALL' : wheels ? 'GEAR UP' : me.warn > 0.35 ? 'TOO SLOW' : '';
   document.body.classList.toggle('warned', !!S.warnings);
@@ -171,7 +172,7 @@ function play(dt, T, t) {
   if (tick % 10 === 0) { course(); const home = me.ground && me.spd < 3 && placeAt(...me.p) === S.home && !S.dead; $('#shopBtn').hidden = !home || shop.open; if (!home && shop.open) shop.hide(); if (!$('#map').hidden) drawMap($('#map canvas'), S, map); const j = $('#job'); j.hidden = !job; if (job) j.firstChild.textContent = { home: 'UNLOADING', port: 'SELLING', wreck: 'SCRAPPING', camp: 'ROBBING PIRATES', raid: 'STEALING' }[job.at];
     const storm = S.storms.find((s) => s.power > 0.5 && flat(me.p, [s.x, 0, s.z]) < s.r + 1300 && !air1[s.type]), k = storm ? storm.type + Math.floor(T / 200) : ''; if (k && k !== warned && !me.ground) { warned = k; toast(storm.type === 'sand' ? 'WEATHER WARNING' : 'DARK CLOUDS', storm.type === 'sand' ? 'SANDSTORM AHEAD.' : 'THUNDERSTORM AHEAD.'); } }
   if (job) $('#job .bar i').style.width = clamp((t - job.t) / job.need / 10, 0, 100) + '%';
-  draw(S, cam); snd.hum(S.dead ? 0 : me.ground && !use.boost ? 0.1 : me.thr, me.spd, Math.max(air1.sand, air1.rain), !S.dead);
+  draw(S, cam); snd.hum(S.dead ? 0 : me.ground && !(use.throttle > 0.05) ? 0.1 : me.thr, me.spd, Math.max(air1.sand, air1.rain), !S.dead);
   if (t - sent > 64 && !S.dead) { sent = t; net.say({ k: 's', d: [...me.p.map((v) => +v.toFixed(2)), ...me.q.map((v) => +v.toFixed(4)), ...me.v.map((v) => +v.toFixed(1)), +me.thr.toFixed(2), (me.ground ? 1 : 0) | (S.firing ? 2 : 0) | (me.gear > 0.5 ? 4 : 0) | (me.air > 0.5 ? 8 : 0)] }); for (const [id, n] of tally) net.say({ k: 'hit', id, n }); tally.clear(); }
 }
 function others(dt, T) {
@@ -194,8 +195,8 @@ function trail(s, m, hp, _, dt, use) {
   const v = s.v, sp = Math.hypot(...v), at = (x, y, z) => qrot(s.q, [x, y, z]).map((q, i) => q + s.p[i]);
   if (hp < 0.55 && Math.random() < dt * 42) smoke.add({ p: at(0, 0, -2), v: v.map((q) => q * 0.25), s: 1.3, grow: 4.5, c: hp < 0.25 ? [0.07, 0.06, 0.05] : [0.3, 0.28, 0.26], a: 0.6 - hp * 0.5, life: 2.4 }); if (hp < 0.25 && Math.random() < dt * 30) smoke.add({ p: at(0, 0.3, -2), v: v.map((q) => q * 0.75), s: 1.5, grow: 3, c: [1, 0.65, 0.25], a: 0.9, life: 0.35, glow: 1 });
   if (s.ground && sp > 9 && Math.random() < dt * 26) { const g = ground(...s.p); smoke.add({ p: at((Math.random() - 0.5) * 5, -2, 1), v: v.map((q) => q * 0.2), s: 0.9, grow: g.road ? 2.5 : 5.5, c: [0.66, 0.54, 0.38], a: g.road ? 0.14 : 0.42, life: 1.6, rise: 0.8 }); }
-  if (!s.ground && (Math.abs(s.pr || 0) > 0.75 || use.boost) && Math.random() < dt * 50) for (const q of [-1, 1]) smoke.add({ p: at(q * 8, 0, 1), v: v.map((u) => u * 0.02), s: 0.25, grow: 0.5, c: [0.95, 0.97, 1], a: Math.abs(s.pr || 0) > 0.75 ? 0.28 : 0.1, life: 0.7, slow: 0 }); void m;
-  if (use.boost && Math.random() < dt * 34) smoke.add({ p: at((Math.random() < 0.5 ? -1 : 1) * 0.8, 1.3, -1.6), v: v.map((q) => q * 0.5), s: 0.4, grow: 2.2, c: [0.16, 0.14, 0.12], a: 0.3, life: 0.8, rise: 1.5 }); // soot from the stacks
+  if (!s.ground && (Math.abs(s.pr || 0) > 0.75 || use.throttle > 0.9) && Math.random() < dt * 50) for (const q of [-1, 1]) smoke.add({ p: at(q * 8, 0, 1), v: v.map((u) => u * 0.02), s: 0.25, grow: 0.5, c: [0.95, 0.97, 1], a: Math.abs(s.pr || 0) > 0.75 ? 0.28 : 0.1, life: 0.7, slow: 0 }); void m;
+  if (use.throttle > 0.9 && Math.random() < dt * 34) smoke.add({ p: at((Math.random() < 0.5 ? -1 : 1) * 0.8, 1.3, -1.6), v: v.map((q) => q * 0.5), s: 0.4, grow: 2.2, c: [0.16, 0.14, 0.12], a: 0.3, life: 0.8, rise: 1.5 }); // soot from the stacks
 }
 const Q = new THREE.Quaternion(), V = new THREE.Vector3(), U = new THREE.Vector3();
 function camera(dt, me) {
@@ -205,8 +206,8 @@ function camera(dt, me) {
   Q.set(...me.q); camQ.slerp(Q, 1 - Math.exp(-(me.ground ? 3.5 : 5.2) * dt)); const back = cam.aspect < 1 ? 27 : 21, k = clamp((me.spd - 40) / 90, 0, 1);
   // The camera rolls with the plane, but less, so the horizon stays readable.
   U.set(0, 1, 0).applyQuaternion(camQ).lerp(new THREE.Vector3(0, 1, 0), 0.42).normalize(); const fw = new THREE.Vector3(0, 0, -1).applyQuaternion(camQ);
-  // Boost lets the plane pull away from the camera. Eased twice, so the move has no jolt at either end.
-  lean = lerp(lean, input.boost && (me.ground || me.boost > 0.02) ? 1 : 0, 1 - Math.exp(-4 * dt)); surge = lerp(surge, lean, 1 - Math.exp(-4 * dt));
+  // Full power lets the plane pull away from the camera. Eased twice, so the move has no jolt at either end.
+  lean = lerp(lean, clamp((me.thr - 0.64) / 0.34, 0, 1), 1 - Math.exp(-4 * dt)); surge = lerp(surge, lean, 1 - Math.exp(-4 * dt));
   camP.copy(V).addScaledVector(fw, -(back + k * 3 + surge * 2.4)).addScaledVector(U, me.ground ? 6.2 : 6.4); const low = Math.max(0, ground(camP.x, camP.y, camP.z).h) + 1.6; if (camP.y < low) camP.y = low; cam.position.copy(camP); if (shake > 0.01) cam.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake * 1.1));
   cam.up.copy(U); cam.lookAt(V.addScaledVector(fw, 60).addScaledVector(U, cam.aspect < 1 ? -4 : innerHeight < 480 ? -6 : 1)); cam.up.set(0, 1, 0); cam.updateMatrixWorld();
 }

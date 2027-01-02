@@ -3,11 +3,11 @@ import { clamp, lerp, wrap, qmul, qaxis, qnorm, qrot, qslerp, qhead, noise } fro
 import { ground, solid, height, GEAR } from './world.js';
 
 const G = 9.8;
-export const newPlane = (p, head) => ({ p: [...p], q: qhead(head), v: [0, 0, 0], spd: 0, pr: 0, rr: 0, thr: 0, push: 0, ground: true, boost: 1, time: 0, warn: 0, stall: 0, drop: 1, gear: 1, air: 0 });
+export const newPlane = (p, head) => ({ p: [...p], q: qhead(head), v: [0, 0, 0], spd: 0, pr: 0, rr: 0, thr: 0, push: 0, ground: true, time: 0, warn: 0, stall: 0, drop: 1, gear: 1, air: 0 });
 export const forward = (s) => qrot(s.q, [0, 0, -1]);
 export const headingOf = (q) => { const f = qrot(q, [0, 0, -1]); return Math.atan2(f[0], -f[2]); };
 
-/** input: x right, y climb (both -1 to 1), boost, brake (opens the air brake in flight, brakes the wheels on the ground),
+/** input: x right, y climb (both -1 to 1), throttle (0 to 1, left out it cruises, or stands on the ground), brake (opens the air brake in flight, brakes the wheels on the ground),
  *  gear (true is down, false is up, left out is as it was). Returns 'crash', 'land', 'belly' (landed on no wheels), 'lift' or null. */
 export function fly(s, i, st, air, dt) {
   s.time += dt; const wheels = s.ground ? s.spd < 1 || s.gear > 0.9 : i.gear;
@@ -55,12 +55,10 @@ function soar(s, i, st, air, dt) {
   }
   s.q = qnorm(s.q);
   // Speed
-  const boosting = i.boost && s.boost > 0.02;
-  s.boost = clamp(s.boost + (i.boost ? -dt / 7 : dt / 9), 0, 1);
-  // Coming in with the wheels down, the throttle looks after itself and keeps the plane just above its slowest speed, until it
+  // The engine follows the throttle. Coming in with the brake held and the wheels down, it looks after itself and keeps the plane just above its slowest speed, until it
   // is over the ground. Then it is cut, and the plane settles.
-  const idle = s.gear > 0.5 ? lerp(0.16, 0.85, clamp(1 - (s.spd / slowest - 1.12) / 0.3, 0, 1) * clamp((over - 5) / 10, 0, 1)) : 0.16;
-  s.thr = lerp(s.thr, i.brake ? idle : boosting ? 1 : 0.64, 1 - Math.exp(-(i.brake ? 2.5 : 1.8) * dt));
+  const idle = s.gear > 0.5 ? lerp(0.16, 0.85, clamp(1 - (s.spd / slowest - 1.12) / 0.3, 0, 1) * clamp((over - 5) / 10, 0, 1)) : 0, own = i.brake && s.gear > 0.5;
+  s.thr = lerp(s.thr, own ? idle : Math.max(0.04, i.throttle ?? 0.64), 1 - Math.exp(-(own ? 2.5 : 1.8) * dt));
   const thin = clamp((1750 - s.p[1]) / 350, 0, 1), drag = st.thrust / (st.vmax * st.vmax);
   s.spd += (st.thrust * s.thr * thin - drag * s.spd * s.spd * (1 + s.air * 1.5 + s.gear * 0.3) - G * 0.92 * f[1] - Math.abs(s.pr) * s.spd * (landing ? 0.022 : 0.06) - s.stall * 3) * dt;
   s.spd = clamp(s.spd, 8, 190);
@@ -91,13 +89,12 @@ const steep = (p) => Math.hypot(height(p[0] + 4, p[2]) - height(p[0] - 4, p[2]),
 function roll(s, i, st, dt) {
   let head = headingOf(s.q);
   head += i.x * clamp(s.spd / 7, 0, 1) * lerp(1.15, 0.32, clamp(s.spd / 45, 0, 1)) * dt;
-  s.boost = clamp(s.boost + dt / 5, 0, 1);
-  s.thr = lerp(s.thr, i.boost ? 1 : 0.08, 1 - Math.exp(-3 * dt));
+  const belly = s.gear < 0.9, power = belly ? 0 : i.throttle ?? 0; // no wheels: it scrapes to a halt, and then the crew props it up
+  s.thr = lerp(s.thr, Math.max(0.08, power), 1 - Math.exp(-3 * dt));
   const here = ground(...s.p);
   // The engine takes a moment to wind up and to die down, so the plane leans into its run and never jumps.
-  const belly = s.gear < 0.9; if (belly) i = { ...i, boost: false }; // no wheels: it scrapes to a halt, and then the crew props it up
-  s.push = i.brake ? 0 : lerp(s.push, i.boost ? 1 : 0, 1 - Math.exp(-3.5 * dt));
-  const push = s.push * st.thrust * (1 - (s.spd / st.vmax) ** 2) * 0.92, rub = belly ? 24 : i.brake ? 19 : i.boost ? 0 : (here.road ? 4.5 : 7) * (1 - s.push);
+  s.push = i.brake ? 0 : lerp(s.push, power, 1 - Math.exp(-3.5 * dt));
+  const push = Math.max(0, s.push - (s.spd / st.vmax) ** 2) * st.thrust * 0.92, rub = belly ? 24 : i.brake ? 19 : (here.road ? 4.5 : 7) * clamp(1 - s.push * 1.6, 0, 1);
   s.spd = Math.max(0, s.spd + push * dt - rub * dt);
   const dx = Math.sin(head), dz = -Math.cos(head);
   s.p[0] += dx * s.spd * dt; s.p[2] += dz * s.spd * dt;
@@ -107,7 +104,7 @@ function roll(s, i, st, dt) {
   s.v = [dx * s.spd, 0, dz * s.spd];
   // Lift off, or roll over an edge.
   const pull = i.y > 0.15 && s.spd > st.stall * 1.04, drop = s.p[1] - sits(s) - g.h > 3;
-  if (pull || (i.boost && s.spd > st.stall * 1.22) || drop) {
+  if (pull || (power > 0.5 && s.spd > st.stall * 1.22) || drop) {
     s.ground = false; s.q = qmul(qhead(head), qaxis(1, 0, 0, drop ? 0 : 0.1)); s.v[1] = drop ? 0 : 5; s.p[1] += drop ? 0 : 0.3; return 'lift';
   }
   if (!g.road && s.spd > 20 && steep(s.p) > 0.55) return 'crash';

@@ -215,9 +215,9 @@ export class Room {
       let to = b.goal || [b.camp.x, b.camp.y + 250, b.camp.z]; const s = b.s; let d = 0;
       if (q) { d = dist(s.p, q.s.p); const lead = d / 700; to = q.s.p.map((v, i) => v + (q.s.v[i] - s.v[i] * 0.3) * lead); if (b.off > this.t) to = [s.p[0] + Math.cos(b.id) * 600, s.p[1] + 120, s.p[2] + Math.sin(b.id) * 600]; else if (d < 90) b.off = this.t + 3; }
       const l = qrot(qinv(s.q), [to[0] - s.p[0], to[1] - s.p[1], to[2] - s.p[2]]), yaw = Math.atan2(l[0], -l[2]), el = Math.atan2(l[1], Math.hypot(l[0], l[2]));
-      const input = { x: clamp(yaw * 2.2, -1, 1), y: clamp(el * 2.6, -1, 1), boost: !!q && d > 350, brake: false, gear: false };
+      const input = { x: clamp(yaw * 2.2, -1, 1), y: clamp(el * 2.6, -1, 1), throttle: q && d > 350 ? 0.85 : 0.64, brake: false, gear: false };
       if (Math.abs(yaw) < 0.25) input.x *= 0.6;
-      const f = forward(s); let low = 0; for (const a of [60, 180, 340]) low = Math.max(low, Math.max(0, height(s.p[0] + f[0] * a, s.p[2] + f[2] * a)) + 70 - s.p[1] - f[1] * a * 0.5); if (low > 0) { input.y = 1; input.x *= 0.15; }
+      const f = forward(s); let low = 0; for (const a of [60, 180, 340]) low = Math.max(low, Math.max(0, height(s.p[0] + f[0] * a, s.p[2] + f[2] * a)) + 70 - s.p[1] - f[1] * a * 0.5); if (low > 0) { input.y = 1; input.x *= 0.15; input.throttle = 1; }
       if (s.warn > 0.3 && input.y > 0) input.y *= 1 - s.warn * 0.85; // a good pilot feels the shake and eases off
       const air = weatherAt(...s.p, this.t, this.sky); let end = null;
       for (let i = 0; i < 2 && !end; i++) end = fly(s, input, b.st, air, dt / 2);
