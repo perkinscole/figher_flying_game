@@ -34,12 +34,12 @@ button { cursor: pointer; } button:focus-visible, input:focus-visible { outline:
 }
 body.still #pads, body.still #top, body.still #corner, body.still #hud, body.still #job, body.still #shopBtn { display: none; }
 
-.screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; z-index: 5; }
+.screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: max(10px, var(--safe-t)) calc(10px + var(--safe-r)) calc(10px + var(--safe-b)) calc(10px + var(--safe-l)); z-index: 5; }
 #title { justify-content: space-between; padding: calc(9vh + var(--safe-t)) 20px calc(7vh + var(--safe-b)); background: linear-gradient(rgba(9, 20, 28, .62), transparent 42%, transparent 58%, rgba(9, 16, 20, .82)); }
 .sign { text-align: center; } .sign h1 { font-size: clamp(66px, 19vw, 132px); line-height: .8; font-weight: 800; font-style: italic; color: #f8ecca; text-shadow: 0 4px 0 #3a2115, 0 0 34px rgba(0, 0, 0, .5); transform: skewY(-3deg); } .sign h1 span { display: block; } .sign h1 span + span { color: var(--orange); margin-left: .5em; } .sign p { margin-top: 24px; font-size: 21px; font-weight: 600; text-shadow: 0 1px 6px #000; }
 #enter { width: min(320px, 86vw); display: grid; gap: 10px; text-align: center; } #enter input { height: 52px; padding: 0 16px; font-size: 21px; background: var(--plate); border-left: 3px solid var(--gold); border-radius: 0; text-align: center; user-select: text; -webkit-user-select: text; } #enter input::placeholder { color: #a9b0a6; }
 .go { min-height: 56px; width: 100%; background: var(--orange); color: #fffaf0; font-size: 24px; font-weight: 700; letter-spacing: .08em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); } .go:active { background: #b94a20; } #status { min-height: 22px; text-shadow: 0 1px 4px #000; }
-#dead, #map, #menu { background: rgba(8, 14, 18, .62); } .note { width: min(360px, 92vw); max-height: 88vh; overflow: auto; background: #14212a; border-top: 4px solid var(--orange); padding: 20px; display: grid; gap: 10px; touch-action: pan-y; } .note small { color: var(--gold); letter-spacing: .1em; font-size: 15px; } .note h2 { font-size: 40px; line-height: 1; } .note p { font-size: 18px; } .keys { color: var(--dim); font-size: 15px !important; } .row { text-align: left; min-height: 46px; padding: 0 12px; background: #20313b; font-weight: 600; } #crew { display: grid; gap: 3px; font-size: 16px; }
+#dead, #map, #menu { background: rgba(8, 14, 18, .62); } .note { width: min(360px, 92vw); max-height: 100%; overflow: auto; background: #14212a; border-top: 4px solid var(--orange); padding: 20px; display: grid; gap: 10px; touch-action: pan-y; } .note small { color: var(--gold); letter-spacing: .1em; font-size: 15px; } .note h2 { font-size: 40px; line-height: 1; } .note p { font-size: 18px; } .keys { color: var(--dim); font-size: 15px !important; } .row { text-align: left; min-height: 46px; padding: 0 12px; background: #20313b; font-weight: 600; } #crew { display: grid; gap: 3px; font-size: 16px; }
 .sheet { background: #14212a; border-top: 4px solid var(--orange); padding: 12px; } .sheet header, #shop header { display: flex; justify-content: space-between; align-items: center; } .sheet canvas { display: block; width: min(92vw, 68vh); height: min(92vw, 68vh); margin: 8px 0; cursor: crosshair; } .x { min-width: 44px; min-height: 44px; font-weight: 700; } .sheet p { color: var(--dim); }
 #shop { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; height: 53vh; background: linear-gradient(rgba(16, 26, 32, .93), #101a20); border-top: 3px solid var(--orange); padding: 10px calc(12px + var(--safe-r)) var(--safe-b) calc(12px + var(--safe-l)); display: flex; flex-direction: column; gap: 8px; } #shop header small { color: var(--gold); letter-spacing: .09em; } #shop h2 { font-size: 27px; line-height: 1; } #shop .x { background: #24343d; padding: 0 18px; }
 #shop nav { display: flex; gap: 4px; overflow-x: auto; touch-action: pan-x; flex: none; scrollbar-width: none; } #shop nav button { padding: 0 13px; min-height: 42px; background: #1c2b34; font-weight: 600; white-space: nowrap; } #shop nav .on { background: var(--cream); color: var(--ink); } #stock { display: flex; gap: 16px; font-weight: 600; flex: none; } #stock b { color: var(--gold); font-size: 20px; }
@@ -62,3 +62,37 @@ body.shopping :is(#hud, #top, #corner, #stick, .pad) { display: none; } /* #pads
 @media (min-width: 760px), (orientation: landscape) { #shop.trying:not(.look) { height: auto; } }
 @media (orientation: landscape) and (max-height: 560px) { #shop.trying { gap: 5px; padding-top: 6px; } #shop.trying:not(.look) h2 { display: none; } #shop.trying nav button { min-height: 38px; } #plan { margin-bottom: 4px; padding: 6px 12px; gap: 4px; } #plan button { min-height: 42px; } #plan .bill em { display: inline; margin-left: 8px; } }
 @media (pointer: fine) { .arcade #plan { margin-bottom: 72px; } } /* clear of the arcade's Mute button */
+body.touch .keys { display: none; } #menu .go { position: sticky; bottom: 0; flex: none; }
+.arcade { --safe-t: 0px; } /* the arcade's own bar already keeps clear of the notch */
+#shop .build { white-space: nowrap; }
+
+/* A phone in Safari, inside the arcade, leaves little height: about 600 upright and under 300 sideways. */
+@media (max-height: 700px) {
+  #shop.trying:not(.look) header { position: absolute; right: calc(12px + var(--safe-r)); top: 8px; z-index: 1; } #shop.trying:not(.look) header div { display: none; } #shop.trying:not(.look) nav { margin-right: 84px; }
+  #feed p:nth-last-child(n + 3) { display: none; } body.warned #hold { visibility: hidden; }
+  #plan .bill em { display: inline; margin-left: 8px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  #title { flex-direction: row; justify-content: center; align-items: center; gap: 6vw; padding: 8px calc(16px + var(--safe-r)) calc(8px + var(--safe-b)) calc(16px + var(--safe-l)); background: rgba(9, 18, 24, .5); } .sign h1 { font-size: min(13vw, 32vh); } .sign p { font-size: 18px; } #enter { width: min(300px, 44vw); gap: 8px; }
+  #tune { position: static; }
+  #shopBtn { top: calc(10px + var(--safe-t)); right: calc(158px + var(--safe-r)); font-size: 17px; padding: 10px 14px; }
+  #feed, #feed:has(.radio) { top: calc(72px + var(--safe-t)); width: min(360px, calc(100vw - 392px - var(--safe-l) - var(--safe-r))); } #feed p { font-size: 16px; } #goal { max-width: min(250px, 30vw); line-height: 1.15; } #hold { max-width: min(180px, 27vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* in the air the news goes beside the course, so it never covers the sights */
+  body:not(.shopping):has(#shopBtn[hidden]) #feed { top: calc(10px + var(--safe-t)); left: calc(18px + min(250px, 30vw) + var(--safe-l)); right: calc(160px + var(--safe-r)); transform: none; width: auto; }
+  :is(#toast.on, body.warned #toast) ~ #feed p:nth-last-child(n + 2), #feed:has(~ #job:not([hidden])) p:nth-last-child(n + 2) { display: none; }
+  #toast { top: 136px; } #toast small { font-size: 14px; } #toast strong { font-size: 26px; } #toast i { display: none; } body.warned #toast, body:has(#job:not([hidden])) #toast { opacity: 0; }
+  #job { bottom: calc(90px + var(--safe-b)); padding: 5px 12px 8px; }
+  #menu .note { width: min(600px, 100%); grid-template-columns: 1fr 1fr; gap: 7px; padding: 12px 16px; } #menu small { align-self: end; text-align: right; order: 1; } #menu h2 { font-size: 28px; } #menu .note > :not(small, h2) { order: 2; } #menu :is(#crew, .keys, .go) { grid-column: 1 / -1; } #menu .row { min-height: 44px; } #menu .go { min-height: 46px; }
+  #dead .note { padding: 14px 18px; gap: 7px; } #dead h2 { font-size: 32px; } #dead .go { min-height: 48px; }
+  .sheet { display: grid; grid-template-columns: auto minmax(130px, 190px); gap: 4px 16px; align-content: center; padding: 8px 12px; } .sheet canvas { grid-row: 1 / span 2; grid-column: 1; margin: 0; width: calc(100vh - 42px - var(--safe-b)); height: calc(100vh - 42px - var(--safe-b)); } .sheet header { grid-column: 2; align-self: start; } .sheet h2 { font-size: 24px; } .sheet p { grid-column: 2; align-self: end; }
+  #shop { width: min(calc(390px + var(--safe-r)), 56vw); padding-top: 8px; gap: 5px; } #shop.trying { padding-top: 8px; } #shop:not(.look) header { position: absolute; right: calc(12px + var(--safe-r)); top: 8px; z-index: 1; } #shop:not(.look) header div { display: none; } #shop:not(.look) nav { margin-right: 84px; } #shop .x, #shop nav button, #shop.trying nav button { min-height: 40px; }
+  #plan { padding: 5px 12px 7px; } #plan .spec b { font-size: 18px; } #plan .spec i { display: inline; font-size: 13px; margin-left: 2px; } #plan .bill { font-size: 14px; } #plan button { min-height: 40px; padding: 0 12px; } #plan .build { font-size: 18px; } #shop.trying #list { padding-bottom: 4px; }
+}
+@media (orientation: portrait) and (max-height: 700px) { #hold { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+@media (orientation: portrait) and (max-height: 560px) {
+  #gear { right: calc(108px + var(--safe-r)); width: 52px; height: 52px; font-size: 13px; } #boost { width: 66px; height: 66px; right: calc(30px + var(--safe-r)); bottom: calc(var(--dash) + 118px + var(--safe-b)); }
+  #feed p:nth-last-child(n + 2) { display: none; } #toast { top: 192px; } #toast small { font-size: 14px; } #toast strong { font-size: 26px; } #toast i { display: none; } #job { bottom: auto; top: 192px; } body:has(#job:not([hidden])) #toast { opacity: 0; }
+}
+/* In the workshop the news stays at the top edge, off the plane. */
+body.shopping #feed { top: calc(10px + var(--safe-t)); } @media (orientation: landscape) { body.shopping #feed { left: calc(22vw + var(--safe-l) / 2); width: min(290px, 40vw - var(--safe-l)); } }
+@media (orientation: portrait) and (max-height: 560px) { #shop.trying:not(.look) { height: 62vh; } #plan .spec i { display: inline; font-size: 13px; margin-left: 2px; } #plan .spec b { font-size: 18px; } }

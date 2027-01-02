@@ -164,6 +164,7 @@ function play(dt, T, t) {
   put(model, me.p, me.q); model.group.visible = !S.dead; model.turn(me.ground && me.spd < 1 && !use.boost ? 0.1 : 0.25 + me.thr * 0.75, me.gear, dt, me.air); trail(me, model, S.hp / S.max, air1, dt, use); if (!me.ground && !S.dead) dust.wake(smoke, me.p, me.v, me.q, dt);
   for (const c of crates.values()) { c.p[1] += (c.y - c.p[1]) * Math.min(1, dt * 6); c.mesh.position.y = c.p[1]; const up = c.p[1] > Math.max(0, ground(...c.p).h) + 2.5; c.mesh.userData.chute.forEach((o) => { o.visible = up; }); c.mesh.rotation.y += dt * 0.3; } S.crates = [...crates.values()];
   const wheels = !me.ground && me.gear < 0.9 && !input.gear && use.brake && S.alt < 110; S.warnings = S.dead || me.ground ? '' : me.stall > 0.25 ? 'STALL' : wheels ? 'GEAR UP' : me.warn > 0.35 ? 'TOO SLOW' : '';
+  document.body.classList.toggle('warned', !!S.warnings);
   if (!S.dead) { shake = Math.max(shake, me.warn * 0.07 + me.stall * 0.22); if (S.warnings && t - beep > (me.stall > 0.25 ? 170 : 330)) { beep = t; snd.horn(Math.max(me.warn, me.stall)); } } $('#gear').classList.toggle('down', input.gear); $('#gear').classList.toggle('moving', me.gear > 0 && me.gear < 1);
   camera(dt, me); shake *= Math.exp(-4 * dt); const h = $('#hurt'); if (+h.style.opacity > 0.01) h.style.opacity *= Math.exp(-3 * dt);
   if (tick % 10 === 0 && !S.dead) chatter.look(air1, st.stall, use.brake);
