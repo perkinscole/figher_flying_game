@@ -23,7 +23,7 @@ Progress (parts, planes, what is in the depot) is one small file per player in `
 | --- | --- | --- |
 | Steer: pull down to climb, push up to dive (Menu can flip it) | Left thumb | WASD, arrows or the mouse |
 | Fire | FIRE | Space or left click |
-| Take off, go faster | BOOST | Shift |
+| Throttle: stays where you set it. All the way up to take off | The THROTTLE slider | E or Shift for more, Q for less, or the mouse wheel |
 | Air brake in flight, wheel brake on the ground | BRAKE | B |
 | Landing gear up or down | GEAR | G |
 
