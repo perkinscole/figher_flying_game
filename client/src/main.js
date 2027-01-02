@@ -21,6 +21,7 @@ import { input, read, pressed } from './input.js';
 import { draw, drawMap, fit as fitHud, veiled } from './hud.js';
 import { shop } from './shop.js';
 import * as snd from './sound.js';
+import * as gunfire from './guns.js';
 import { music } from './music.js';
 import { chatter } from './chatter.js';
 
@@ -85,7 +86,7 @@ const news = {
     for (const r of m.p) { if (r[0] === S.id) { continue; } const f = folk.get(r[0]); if (!f) continue; f.snaps.push({ t: m.t, p: r.slice(1, 4), q: r.slice(4, 8), v: r.slice(8, 11), thr: r[11], f: r[12] }); if (f.snaps.length > 8) f.snaps.shift(); f.hp = r[13]; f.dead = !!(r[12] & 4); }
     for (const [id, y] of m.c) { const c = crates.get(id); if (c) c.y = y; }
   },
-  ow(m) { const hit = S.hp - m.hp; S.hp = m.hp; if (m.how !== 'sand') { $('#hurt').style.opacity = Math.min(0.85, 0.3 + hit / 30); shake = Math.min(1, shake + 0.25 + hit / 40); snd.clank(); } else $('#hurt').style.opacity = 0.16; },
+  ow(m) { const hit = S.hp - m.hp; S.hp = m.hp; if (m.how !== 'sand') { $('#hurt').style.opacity = Math.min(0.85, 0.3 + hit / 30); shake = Math.min(1, shake + 0.25 + hit / 40); gunfire.hurt(hit); } else $('#hurt').style.opacity = 0.16; },
   dead(m) { S.prof = m.me; explode(S.me.p, S.me.v); S.dead = true; shop.hide(); $('#dead').hidden = false; $('#dead small').textContent = m.by ? `SHOT DOWN BY ${m.by.toUpperCase()}` : m.how === 'sand' ? 'THE SAND GOT IN' : m.how === 'belly' ? 'NO WHEELS, NO MERCY' : m.how === 'lightning' ? 'STRUCK BY LIGHTNING' : 'YOU HIT SOMETHING HARD'; $('#dead h2').textContent = 'PLANE LOST'; const lost = [m.load ? `${m.load} crate${m.load > 1 ? 's' : ''} of cargo` : '', m.lost ? `your ${PARTS[m.lost].name}` : ''].filter(Boolean); $('#dead p').textContent = lost.length ? `You lost ${lost.join(' and ')}. It’s lying where you fell, for whoever gets there first.` : 'Nothing in the hold, so nothing lost. Your crew has patched up another one.'; },
   kill(m) { S.prof = m.me; note('KILL', `${m.name} destroyed`, 'bad'); note('EARNED', `+${m.scrap} Scrap`); toast('ENEMY DOWN', 'GRAB THE LOOT.', 1900); },
   boom(m) { const f = folk.get(m.id); if (m.id === S.id) return; explode(m.p, f?.snaps.at(-1)?.v || [0, 0, 0]); if (f) { f.dead = true; if (f.bot) { f.model && drop(f.model); folk.delete(m.id); } else if (m.by) note('DOWN', `${m.by} shot down ${m.name}`); } },
@@ -117,7 +118,7 @@ function shoot(dt, who, mine) {
 function bullets(dt) {
   let n = 0; const o = new THREE.Object3D(); for (let i = 0; i < shots.length; i++) { const b = shots[i], a = [...b.p]; b.life -= dt; for (let k = 0; k < 3; k++) b.p[k] += b.v[k] * dt; if (b.life <= 0) continue;
     if (b.mine) { let hit = null; for (const q of S.others) { if (q.dead) continue; const d = b.v.map((v) => v * dt), l2 = d[0] ** 2 + d[1] ** 2 + d[2] ** 2, t = clamp(((q.p[0] - a[0]) * d[0] + (q.p[1] - a[1]) * d[1] + (q.p[2] - a[2]) * d[2]) / l2, 0, 1); if (Math.hypot(q.p[0] - a[0] - d[0] * t, q.p[1] - a[1] - d[1] * t, q.p[2] - a[2] - d[2] * t) < 8.5) { hit = q; break; } }
-      if (hit) { tally.set(hit.id, (tally.get(hit.id) || 0) + 1); S.hitAt = performance.now(); snd.tick(); smoke.add({ p: hit.p.map((v) => v + (Math.random() - 0.5) * 5), v: hit.v, s: 1, grow: 7, c: [1, 0.7, 0.3], a: 1, life: 0.14, glow: 1, slow: 0 }); continue; } }
+      if (hit) { tally.set(hit.id, (tally.get(hit.id) || 0) + 1); S.hitAt = performance.now(); gunfire.hit(); smoke.add({ p: hit.p.map((v) => v + (Math.random() - 0.5) * 5), v: hit.v, s: 1, grow: 7, c: [1, 0.7, 0.3], a: 1, life: 0.14, glow: 1, slow: 0 }); continue; } }
     const g = ground(...b.p).h; if (b.p[1] < Math.max(0, g)) { smoke.add({ p: [b.p[0], Math.max(0, g) + 0.5, b.p[2]], v: [0, 6, 0], s: 1, grow: 5, c: g > 0 ? [0.62, 0.5, 0.36] : [0.85, 0.9, 0.9], a: 0.5, life: 0.5 }); continue; }
     shots[n] = b; o.position.set(...b.p); o.lookAt(b.p[0] + b.v[0], b.p[1] + b.v[1], b.p[2] + b.v[2]); o.scale.setScalar(b.big ? 1.9 : 1); o.updateMatrix(); tracer.setMatrixAt(n++, o.matrix); } shots.length = n; tracer.count = n; tracer.instanceMatrix.needsUpdate = true;
 }
@@ -180,7 +181,7 @@ function others(dt, T) {
     const s = f.snaps; if (!s.length) continue; let i = s.length - 1; while (i > 0 && s[i].t > at) i--; const a = s[i], b = s[i + 1]; if (b) { const k = clamp((at - a.t) / (b.t - a.t || 1), 0, 1); f.p = a.p.map((v, n) => lerp(v, b.p[n], k)); f.q = qslerp(a.q, b.q, k); f.v = b.v; } else { const k = clamp(at - a.t, 0, 0.35); f.p = a.p.map((v, n) => v + a.v[n] * k); f.q = a.q; f.v = a.v; }
     f.ground = !!(a.f & 1); f.far = dist(f.p, me.p); f.veiled = f.far > 350 && (veiled(f.p, T, S.storms) || S.blind); if (f.thief && performance.now() - f.thief > 90000) f.thief = 0;
     if (f.far < 3800 && !f.dead) { if (!f.model) { f.model = buildPlane(f.fit, f.paint, f.no); scene.add(f.model.group); } f.model.group.visible = true; put(f.model, f.p, f.q); f.model.turn(f.ground && Math.hypot(...f.v) < 1 ? 0.1 : 0.3 + a.thr * 0.7, f.gear = clamp((f.gear ?? 1) + (f.ground || a.f & 8 ? dt : -dt) / 1.6, 0, 1), dt, f.air = clamp((f.air || 0) + (a.f & 16 ? dt : -dt) * 3, 0, 1)); trail(f, f.model, f.hp / 100, null, dt, {}); if (!f.ground) dust.wake(smoke, f.p, f.v, f.q, dt); } else if (f.model) f.model.group.visible = false;
-    if (a.f & 2 && !f.dead) { const g = statsOf(f.fit); f.big = g.big; f.cool = (f.cool || 0) - dt; if (f.cool <= 0) { f.cool = 1.6 / g.rate; shoot(dt, f, false); snd.gun(g.big, clamp(0.7 - f.far / 1100, 0, 0.6)); } }
+    if (a.f & 2 && !f.dead) { const g = statsOf(f.fit); f.big = g.big; f.cool = (f.cool || 0) - dt; if (f.cool <= 0) { f.cool = 1.6 / g.rate; shoot(dt, f, false); gunfire.other(gunfire.kindOf(f.fit.guns), f.far, clamp(U.set(...f.p).applyMatrix4(cam.matrixWorldInverse).x / (f.far + 1), -0.8, 0.8)); } }
     f.lead = null; if (!f.dead && !f.ground && f.far < 950) { const k = f.far / (st.big ? 620 : 760); f.lead = f.p.map((v, n) => v + (f.v[n] - me.v[n]) * k); } S.others.push(f);
   }
 }
@@ -188,7 +189,7 @@ function guns(dt, t) {
   const me = S.me, fw = forward(me); S.locked = null; S.lockAt = null; let best = Math.cos(input.touch ? 0.105 : 0.07);
   for (const q of S.others) { if (!q.lead || q.veiled) continue; const d = q.lead.map((v, i) => v - me.p[i]), l = Math.hypot(...d), c = (d[0] * fw[0] + d[1] * fw[1] + d[2] * fw[2]) / l; if (c > best) { best = c; S.locked = q.id; S.lockAt = q.lead; } }
   S.firing = input.fire && !me.ground && !S.dead && !S.jam && !shop.open; S.heat = clamp(S.heat + (S.firing ? st.heat : -0.42) * dt, 0, 1); if (S.heat >= 1) S.jam = true; if (S.jam && S.heat < 0.25) S.jam = false;
-  cool -= dt; while (S.firing && cool <= 0) { cool += 1 / st.rate; shoot(dt, Object.assign(shooter, { p: me.p, q: me.q, v: me.v, model, big: st.big }), true); snd.gun(st.big); shake = Math.min(1, shake + (st.big ? 0.12 : 0.03)); } if (!S.firing && cool < 0) cool = 0;
+  const gun = gunfire.kindOf(S.prof.planes[S.prof.at].fit.guns); cool -= dt; while (S.firing && cool <= 0) { const late = clamp(cool + dt, 0, 0.05); cool += 1 / st.rate; shoot(dt, Object.assign(shooter, { p: me.p, q: me.q, v: me.v, model, big: st.big }), true); gunfire.fire(gun, late); shake = Math.min(1, shake + (st.big ? 0.12 : 0.03)); } if (!S.firing && cool < 0) cool = 0;
 }
 const shooter = {};
 function trail(s, m, hp, _, dt, use) {
@@ -247,7 +248,7 @@ function enter() { const name = $('#name').value.trim() || 'Pilot'; store.set('n
   $('#status').textContent = 'Getting your plane ready…'; warm.then(() => { $('#status').textContent = 'Calling the tower…'; net = new Net(name, room, hear, (why, final) => { if (joined) note('RADIO', why, 'bad'); else $('#status').textContent = final ? why : 'Still calling the tower…'; }); }); }
 $('#enter').onsubmit = (e) => { e.preventDefault(); snd.wake(); enter(); }; // Phones keep quiet until a tap, and not all of them count the same part of it.
 for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => snd.wake(true), { capture: true });
-snd.wake(); music.play('title'); words();
+snd.wake(); gunfire.load(); music.play('title'); words();
 // Opened from the arcade, which has asked for the name already.
 if (ask.has('arcade') && ask.get('name')) enter();
 requestAnimationFrame(frame); document.documentElement.dataset.ready = '1';

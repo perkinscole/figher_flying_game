@@ -59,7 +59,7 @@ The arcade's entry for it has the id `planes`:
 
 - `shared/`: what the server and the browser must agree on. `world.js` is the island, `flight.js` how planes fly, `weather.js` the storms, `parts.js` the parts, their numbers and their costs
 - `server/room.js`: one sky: hits, loot, raids, pirates. `store.js` keeps progress
-- `client/src/main.js`: the game on the screen. `plane.js` puts planes together from the parts in `planes.glb`, `paint.js` paints them, `land.js` is ground and sea, `nature.js` what the ground is made of (earth, leaves, farm fields, the dirt tracks), `plants.js` trees, bushes, grass and rocks, `places.js` sets out airfields, towns, wrecks and the airship from the models in `scenery.glb`, `sky.js` the clouds and storms you can fly through, `post.js` how a frame is put together (sea mirror, dark corners, clouds, glow, grading), `dust.js` sand, rain, dust devils and spray, `puffs.js` smoke and the light version of the clouds, `hud.js` the dials and the map, `shop.js` the workshop, `sound.js` the noises
+- `client/src/main.js`: the game on the screen. `plane.js` puts planes together from the parts in `planes.glb`, `paint.js` paints them, `land.js` is ground and sea, `nature.js` what the ground is made of (earth, leaves, farm fields, the dirt tracks), `plants.js` trees, bushes, grass and rocks, `places.js` sets out airfields, towns, wrecks and the airship from the models in `scenery.glb`, `sky.js` the clouds and storms you can fly through, `post.js` how a frame is put together (sea mirror, dark corners, clouds, glow, grading), `dust.js` sand, rain, dust devils and spray, `puffs.js` smoke and the light version of the clouds, `hud.js` the dials and the map, `shop.js` the workshop, `sound.js` the engine and other noises, `guns.js` gunfire
 
 Each browser flies its own plane, so steering has no delay. The server checks that reports are possible, and decides hits and loot.
 
@@ -76,6 +76,10 @@ tools/models/build.sh       # writes planes.glb, mounts.json and scenery.glb to 
 
 `client/src/models.js` loads the models and melts them together, so a whole airfield is a handful of draws.
 
+## Guns
+
+Every shot is made by `tools/audio/guns.py` from noise and a falling thump, with no recordings: a light, a heavy and a cannon shot, the thud of guns far off, and bullets landing on them and on you. `client/src/guns.js` picks and mixes them by distance and side.
+
 ## Music and radio
 
 `client/src/music.js` plays the band: a theme for the title, a loop on the runway, and a march when you take off. `client/src/chatter.js` decides who says what on the radio, and `radio.js` lets one voice speak at a time: danger breaks in, news waits, small talk is dropped. Each can be turned off in the Menu, and every call is also written on the screen.
@@ -85,4 +89,4 @@ tools/models/build.sh       # writes planes.glb, mounts.json and scenery.glb to 
 
 ## Made with
 
-The ground, trees and clouds, every picture, and the engine, guns and thunder are made in code. Built with [three.js](https://threejs.org) (MIT) and [Barlow Condensed](https://github.com/jpt/barlow) (OFL).
+The ground, trees and clouds, every picture, and the engine, the guns and the thunder are made in code. Built with [three.js](https://threejs.org) (MIT) and [Barlow Condensed](https://github.com/jpt/barlow) (OFL).
